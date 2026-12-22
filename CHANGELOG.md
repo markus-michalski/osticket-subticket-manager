@@ -11,8 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Changed
-- The queue indicator counts only subtickets the agent has access to
-- New subtickets store the IP address osTicket determined for the request
+- Both queue indicators (script and queue column) count only subtickets the agent has access to
+- Subtickets created through the `create` action of `scp/ajax-subticket.php` store the IP address osTicket determined for the request
 
 ### Deprecated
 - Nothing yet

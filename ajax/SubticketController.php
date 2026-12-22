@@ -382,7 +382,7 @@ class SubticketController {
             return false;
         }
 
-        $length = strlen(trim((string)$value));
+        $length = mb_strlen(trim((string)$value));
 
         return $length > 0 && $length <= 20;
     }
@@ -536,7 +536,6 @@ class SubticketController {
 
                 // Additional metadata
                 'source'   => 'Staff',  // Ticket created by staff
-                'ip'       => $_SERVER['REMOTE_ADDR'] ?? '',
 
                 // Staff who created the subticket
                 'staffId'  => $thisstaff->getId(),
@@ -702,7 +701,7 @@ class SubticketController {
      *
      * Returns parent status (is_parent, child_count) for multiple ticket IDs.
      * Used by queue-indicator.js to show parent icons in ticket lists.
-     * Counts the tickets the agent has access to, as the panel does.
+     * Counts the tickets the agent has access to.
      *
      * @param string $ticketIds Comma-separated list of ticket IDs
      * @return array Success response with parent status data
@@ -738,12 +737,12 @@ class SubticketController {
             $children[(int)$row['ticket_pid']][] = (int)$row['ticket_id'];
         }
 
-        foreach ($children as $parentId => $childIds) {
-            if (!$this->accessGuard->canView($parentId)) {
-                continue;
-            }
+        $visible = $this->accessGuard->filterVisible(
+            array_values(array_unique(array_merge(array_keys($children), ...array_values($children))))
+        );
 
-            $count = count(array_filter($childIds, [$this->accessGuard, 'canView']));
+        foreach (array_intersect(array_keys($children), $visible) as $parentId) {
+            $count = count(array_intersect($children[$parentId], $visible));
             $data[$parentId] = ['is_parent' => $count > 0, 'child_count' => $count];
         }
 

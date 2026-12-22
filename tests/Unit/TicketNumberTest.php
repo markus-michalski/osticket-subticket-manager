@@ -56,6 +56,9 @@ class TicketNumberTest extends TestCase
             'digits' => ['100001', "'100001'"],
             'leading zeros' => ['000123', "'000123'"],
             'letters' => ['SUP-77', "'SUP-77'"],
+            'zero' => ['0', "'0'"],
+            'full length' => [str_repeat('1', 20), "'" . str_repeat('1', 20) . "'"],
+            'full length with umlauts' => ['MÜNCHEN-FÖRDERUNG-12', "'MÜNCHEN-FÖRDERUNG-12'"],
             'surrounding spaces' => [' 100001 ', "'100001'"],
             'quote' => ["A'1", "'A\\'1'"],
         ];

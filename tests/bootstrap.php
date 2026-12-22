@@ -147,6 +147,10 @@ if (!class_exists('Ticket')) {
                 : null;
         }
 
+        public static function objects() {
+            return new MockTicketQuery();
+        }
+
         public function getDeptId() {
             return $this->data['dept_id'] ?? 1;
         }
@@ -184,6 +188,22 @@ if (!class_exists('Ticket')) {
 
         public function getParentId() {
             return $this->data['ticket_pid'] ?? null;
+        }
+    }
+}
+
+// Mock the ORM expressions used by queue-decoration.php
+if (!class_exists('SqlField')) {
+    class SqlField {
+        public function __construct($field, $level = 0) {
+        }
+    }
+}
+
+if (!class_exists('SqlAggregate')) {
+    class SqlAggregate {
+        public static function COUNT($field, $distinct = false) {
+            return new self();
         }
     }
 }
@@ -241,6 +261,13 @@ if (!class_exists('Staff')) {
         public function isStaff() {
             global $__test_staff_permission;
             return $__test_staff_permission;
+        }
+
+        /**
+         * Stands for the Q object of osTicket, see MockTicketQuery
+         */
+        public function getTicketsVisibility($exclude_archived = false) {
+            return new MockTicketsVisibility($this->depts);
         }
 
         /**
@@ -369,6 +396,60 @@ if (!function_exists('db_input')) {
         }
 
         return $quote ? "'" . addslashes($value) . "'" : addslashes($value);
+    }
+}
+
+/**
+ * Mock for the visibility rule of an agent
+ */
+class MockTicketsVisibility {
+    public $depts;
+
+    public function __construct(array $depts) {
+        $this->depts = $depts;
+    }
+}
+
+/**
+ * Mock for Ticket::objects(), searches the tickets in $__test_tickets
+ */
+class MockTicketQuery implements IteratorAggregate {
+    public $filters = array();
+
+    public function filter($filter) {
+        $this->filters[] = $filter;
+        return $this;
+    }
+
+    public function distinct($field) {
+        return $this;
+    }
+
+    public function values_flat($field) {
+        return $this;
+    }
+
+    public function aggregate($aggregate) {
+        return $this;
+    }
+
+    public function getIterator(): Traversable {
+        global $__test_tickets;
+
+        $rows = array();
+        foreach ($__test_tickets as $id => $ticket) {
+            foreach ($this->filters as $filter) {
+                $match = $filter instanceof MockTicketsVisibility
+                    ? in_array($ticket->getDeptId(), $filter->depts, true)
+                    : in_array($id, $filter['ticket_id__in'], true);
+                if (!$match) {
+                    continue 2;
+                }
+            }
+            $rows[] = array($id);
+        }
+
+        return new ArrayIterator($rows);
     }
 }
 

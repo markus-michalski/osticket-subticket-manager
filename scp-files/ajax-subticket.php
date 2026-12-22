@@ -53,18 +53,14 @@ if (!file_exists($controllerFile)) {
 
 require_once($controllerFile);
 
-// Get plugin instance with info from plugin.php
+// Get plugin instance
 $pluginFile = $pluginDir . '/class.SubticketPlugin.php';
-$pluginInfoFile = $pluginDir . '/plugin.php';
 
 if (!class_exists('SubticketPlugin')) {
     require_once($pluginFile);
 }
 
-// Load plugin info and set it on the instance
-$pluginInfo = file_exists($pluginInfoFile) ? include($pluginInfoFile) : array();
 $plugin = new SubticketPlugin();
-$plugin->info = $pluginInfo;  // Set info so getVersion() works
 
 $controller = new SubticketController($plugin);
 

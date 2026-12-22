@@ -40,6 +40,36 @@ final class TicketAccessGuard
     }
 
     /**
+     * Reduce a list of ticket IDs to those the agent sees in ticket lists
+     *
+     * One query for all tickets, with the rule of osTicket's queues.
+     *
+     * @param array<int, int> $ticketIds
+     * @return array<int, int>
+     */
+    public function filterVisible(array $ticketIds): array
+    {
+        global $thisstaff;
+
+        if (!$ticketIds || !$this->isStaffRequest()) {
+            return [];
+        }
+
+        $tickets = \Ticket::objects()
+            ->filter(['ticket_id__in' => $ticketIds])
+            ->filter($thisstaff->getTicketsVisibility())
+            ->distinct('ticket_id')
+            ->values_flat('ticket_id');
+
+        $visible = [];
+        foreach ($tickets as $row) {
+            $visible[] = (int)$row[0];
+        }
+
+        return $visible;
+    }
+
+    /**
      * Check if the agent may link a ticket to others or unlink it
      */
     public function canLink(int $ticketId): bool

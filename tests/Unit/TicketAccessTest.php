@@ -120,7 +120,7 @@ class TicketAccessTest extends TestCase
         $this->mockQueries([[
             ['ticket_id' => 2, 'ticket_pid' => 1],
             ['ticket_id' => 9, 'ticket_pid' => 1],
-            ['ticket_id' => 9, 'ticket_pid' => 8],
+            ['ticket_id' => 2, 'ticket_pid' => 8],
         ]]);
         $response = $this->controller->getBatchParentStatus('1,8,777');
 
@@ -130,14 +130,93 @@ class TicketAccessTest extends TestCase
             8 => ['is_parent' => false, 'child_count' => 0],
             777 => ['is_parent' => false, 'child_count' => 0],
         ], $response['data']);
+        $this->assertCount(1, get_test_db_queries());
+        $this->assertStringEndsWith('WHERE ticket_pid IN (1,8,777)', get_test_db_queries()[0]['query']);
     }
 
     public function testQueueIndicatorIsRateLimited(): void
     {
-        $_SESSION['subticket_rate_limit'] = ['requests' => [], 'blocked_until' => time() + 30];
+        $_SESSION['subticket_rate_limit'] = ['requests' => array_fill(0, 99, time()), 'blocked_until' => 0];
 
+        $this->assertTrue($this->controller->getBatchParentStatus('1')['success']);
+        reset_test_db_queries();
         $this->assertFalse($this->controller->getBatchParentStatus('1')['success']);
+        $this->assertGreaterThan(time(), $_SESSION['subticket_rate_limit']['blocked_until']);
         $this->assertSame([], get_test_db_queries());
+    }
+
+    public function testExpiredRequestsDoNotCountTowardsTheRateLimit(): void
+    {
+        $_SESSION['subticket_rate_limit'] = ['requests' => array_fill(0, 100, time() - 61), 'blocked_until' => 0];
+
+        $this->assertTrue($this->controller->getBatchParentStatus('1')['success']);
+    }
+
+    /**
+     * @dataProvider invalidBatchProvider
+     */
+    public function testQueueIndicatorRefusesInvalidLists(string $ids, string $message): void
+    {
+        $this->assertSame($message, $this->controller->getBatchParentStatus($ids)['message']);
+        $this->assertSame([], get_test_db_queries());
+    }
+
+    /**
+     * @return array<string, array<int, string>>
+     */
+    public function invalidBatchProvider(): array
+    {
+        return [
+            'no ids' => ['abc,0', 'No valid ticket IDs provided'],
+            'too many' => [implode(',', range(1, 101)), 'Too many ticket IDs (max 100)'],
+        ];
+    }
+
+    public function testQueueIndicatorReportsFailedQuery(): void
+    {
+        $this->mockQueries([false]);
+
+        $this->assertSame('Database query failed', $this->controller->getBatchParentStatus('1')['message']);
+    }
+
+    /**
+     * @dataProvider annotationProvider
+     */
+    public function testQueueColumnCountsAccessibleTicketsOnly(?\Staff $staff, bool $visibility): void
+    {
+        $GLOBALS['thisstaff'] = $staff;
+        $query = new class {
+            /** @var array<string, \MockTicketQuery> */
+            public $annotations = [];
+
+            /**
+             * @param array<string, \MockTicketQuery> $annotations
+             */
+            public function annotate(array $annotations): self
+            {
+                $this->annotations = $annotations;
+                return $this;
+            }
+        };
+
+        \ParentTicketDecoration::annotate($query);
+        $filters = $query->annotations['_child_count']->filters;
+
+        $this->assertCount(2, $filters);
+        $this->assertArrayHasKey('ticket_pid', $filters[0]);
+        if ($visibility) {
+            $this->assertInstanceOf(\MockTicketsVisibility::class, $filters[1]);
+        } else {
+            $this->assertSame(['ticket_id' => 0], $filters[1]);
+        }
+    }
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    public function annotationProvider(): array
+    {
+        return ['agent' => [new \Staff([1]), true], 'no agent' => [null, false]];
     }
 
     // --- link and unlink ----------------------------------------------------

@@ -117,12 +117,6 @@ final class HierarchyService
      */
     public function getTicketIdByNumber($number): ?int
     {
-        // Validate: must be non-empty string or positive number
-        if (empty($number)) {
-            $this->log('getTicketIdByNumber: empty number provided');
-            return null;
-        }
-
         // Convert to string and trim
         $number = trim((string)$number);
 

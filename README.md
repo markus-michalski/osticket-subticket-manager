@@ -89,7 +89,7 @@ git clone https://github.com/markus-michalski/osticket-subticket-manager.git
 
 1. Open the ticket you want to make a child
 2. Click **Link to Parent** in the **Parent Ticket** section
-3. Enter the parent ticket number or ID
+3. Enter the parent ticket number
 4. Click **Link** to confirm
 
 ### Unlinking Tickets

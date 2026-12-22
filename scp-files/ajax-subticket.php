@@ -74,29 +74,6 @@ $action = $_REQUEST['action'] ?? '';
 // Route to controller method
 try {
     switch ($action) {
-        case 'version':
-            // GET /scp/ajax-subticket.php?action=version
-            // Debug endpoint to verify which version is loaded
-            $version = $plugin->getVersion();
-            $handlerFile = __FILE__;
-
-            $result = array(
-                'plugin_version' => $version,
-                'plugin_dir' => $pluginDir,
-                'plugin_file' => $pluginFile,
-                'plugin_file_exists' => file_exists($pluginFile),
-                'plugin_file_size' => file_exists($pluginFile) ? filesize($pluginFile) : 0,
-                'plugin_file_modified' => file_exists($pluginFile) ? date('Y-m-d H:i:s', filemtime($pluginFile)) : null,
-                'handler_file' => $handlerFile,
-                'handler_file_size' => filesize($handlerFile),
-                'handler_file_modified' => date('Y-m-d H:i:s', filemtime($handlerFile)),
-                'php_version' => PHP_VERSION,
-                'opcache_enabled' => function_exists('opcache_get_status') && opcache_get_status() !== false
-            );
-
-            Http::response(200, json_encode($result, JSON_PRETTY_PRINT), 'application/json');
-            break;
-
         case 'children':
             // GET /scp/ajax-subticket.php?action=children&tid=123
             $tid = $_GET['tid'] ?? null;

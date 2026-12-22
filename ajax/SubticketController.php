@@ -217,7 +217,7 @@ class SubticketController {
      *   }
      */
     public function linkExistingTicket($childId, $parentId, $csrfToken = null) {
-        subticket_log('linkExistingTicket called', "childId=$childId, parentId=$parentId");
+        subticket_log('linkExistingTicket called');
 
         // Check rate limit (DoS protection)
         if ($rateLimitError = $this->checkRateLimit()) {
@@ -230,10 +230,9 @@ class SubticketController {
             return $this->errorResponse('Invalid child ticket ID');
         }
 
-        // 2. Validate parent ticket ID or number
-        if (!$this->isValidPositiveInteger($parentId)) {
-            subticket_log('Invalid parent ticket ID/number', "parentId=$parentId");
-            return $this->errorResponse('Invalid parent ticket ID/number');
+        // 2. Validate parent ticket number
+        if (!$this->isValidTicketNumber($parentId)) {
+            return $this->errorResponse('Invalid parent ticket number');
         }
 
         // 3. Validate CSRF token and permissions
@@ -368,6 +367,24 @@ class SubticketController {
      */
     private function isValidPositiveInteger($value) {
         return $value && is_numeric($value) && $value > 0;
+    }
+
+    /**
+     * Check if a value can be a ticket number
+     *
+     * The format is configurable in osTicket and may contain letters. The
+     * database column holds 20 characters.
+     *
+     * @param mixed $value
+     */
+    private function isValidTicketNumber($value): bool {
+        if (!is_string($value) && !is_int($value)) {
+            return false;
+        }
+
+        $length = strlen(trim((string)$value));
+
+        return $length > 0 && $length <= 20;
     }
 
     /**
@@ -519,7 +536,7 @@ class SubticketController {
 
                 // Additional metadata
                 'source'   => 'Staff',  // Ticket created by staff
-                'ip'       => $this->getClientIp(),
+                'ip'       => $_SERVER['REMOTE_ADDR'] ?? '',
 
                 // Staff who created the subticket
                 'staffId'  => $thisstaff->getId(),
@@ -681,32 +698,20 @@ class SubticketController {
     }
 
     /**
-     * Get client IP address
-     *
-     * @return string Client IP address
-     */
-    private function getClientIp() {
-        // Check various headers for IP (considering proxies)
-        if (!empty($_SERVER['HTTP_CLIENT_IP'])) {
-            return $_SERVER['HTTP_CLIENT_IP'];
-        } elseif (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-            return $_SERVER['HTTP_X_FORWARDED_FOR'];
-        } elseif (!empty($_SERVER['REMOTE_ADDR'])) {
-            return $_SERVER['REMOTE_ADDR'];
-        }
-        return '0.0.0.0';
-    }
-
-    /**
      * Get batch parent status for multiple tickets
      *
      * Returns parent status (is_parent, child_count) for multiple ticket IDs.
      * Used by queue-indicator.js to show parent icons in ticket lists.
+     * Counts the tickets the agent has access to, as the panel does.
      *
      * @param string $ticketIds Comma-separated list of ticket IDs
      * @return array Success response with parent status data
      */
     public function getBatchParentStatus($ticketIds) {
+        if ($rateLimitError = $this->checkRateLimit()) {
+            return $rateLimitError;
+        }
+
         // Parse ticket IDs
         $ids = array_filter(array_map('intval', explode(',', $ticketIds)));
 
@@ -719,43 +724,27 @@ class SubticketController {
             return $this->errorResponse('Too many ticket IDs (max 100)');
         }
 
-        // Build query to get child counts for all tickets in one query
+        $data = array_fill_keys($ids, ['is_parent' => false, 'child_count' => 0]);
+
         $idsList = implode(',', $ids);
-
-        $sql = "SELECT
-                    parent.ticket_id,
-                    COUNT(child.ticket_id) as child_count
-                FROM ost_ticket parent
-                LEFT JOIN ost_ticket child ON parent.ticket_id = child.ticket_pid
-                WHERE parent.ticket_id IN ($idsList)
-                GROUP BY parent.ticket_id";
-
-        $result = db_query($sql);
+        $result = db_query("SELECT ticket_id, ticket_pid FROM ost_ticket WHERE ticket_pid IN ($idsList)");
 
         if (!$result) {
             return $this->errorResponse('Database query failed');
         }
 
-        // Build result array
-        $data = [];
+        $children = [];
         while ($row = db_fetch_array($result)) {
-            $ticketId = (int)$row['ticket_id'];
-            $childCount = (int)$row['child_count'];
-
-            $data[$ticketId] = [
-                'is_parent' => $childCount > 0,
-                'child_count' => $childCount
-            ];
+            $children[(int)$row['ticket_pid']][] = (int)$row['ticket_id'];
         }
 
-        // Fill in missing tickets (tickets that weren't found in DB)
-        foreach ($ids as $id) {
-            if (!isset($data[$id])) {
-                $data[$id] = [
-                    'is_parent' => false,
-                    'child_count' => 0
-                ];
+        foreach ($children as $parentId => $childIds) {
+            if (!$this->accessGuard->canView($parentId)) {
+                continue;
             }
+
+            $count = count(array_filter($childIds, [$this->accessGuard, 'canView']));
+            $data[$parentId] = ['is_parent' => $count > 0, 'child_count' => $count];
         }
 
         return $this->successResponse('Parent status retrieved', $data);

@@ -131,8 +131,9 @@ final class HierarchyService
             return null;
         }
 
-        // Escape as string (quoted) for SQL - ticket numbers can be alphanumeric
-        $number_escaped = db_input($number);
+        // Always compare as string: db_input() leaves plain numbers unquoted,
+        // and the column would then match numbers such as 0123 for 123
+        $number_escaped = db_input($number, false);
         $sql = "SELECT ticket_id FROM ost_ticket WHERE number = '$number_escaped'";
 
         $this->log('getTicketIdByNumber SQL', $sql);

@@ -11,16 +11,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Changed
-- Nothing yet
+- The queue indicator counts only subtickets the agent has access to
+- New subtickets store the IP address osTicket determined for the request
 
 ### Deprecated
 - Nothing yet
 
 ### Removed
-- Nothing yet
+- The `version` action of `scp/ajax-subticket.php`
 
 ### Fixed
-- Nothing yet
+- Parent tickets are found by numbers with leading zeros or letters (#20)
 
 ### Security
 - Nothing yet

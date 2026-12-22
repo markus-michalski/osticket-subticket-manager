@@ -523,7 +523,7 @@ class SubticketControllerTest extends TestCase
         $this->mockStaffPermissions(true);
 
         // Test invalid parent ticket IDs
-        $invalidIds = array(null, 0, -1, 'abc');
+        $invalidIds = array(null, '', ' ');
         $childId = $this->testTickets['child1']['ticket_id'];
 
         foreach ($invalidIds as $invalidId) {
@@ -531,7 +531,7 @@ class SubticketControllerTest extends TestCase
             $response = $this->controller->linkExistingTicket($childId, $invalidId, 'valid-csrf-token-12345');
 
             $this->assertFalse($response['success']);
-            $this->assertEquals('Invalid parent ticket ID/number', $response['message']);
+            $this->assertEquals('Invalid parent ticket number', $response['message']);
             $this->assertEmpty($response['data']);
         }
 

@@ -113,6 +113,33 @@ class TicketAccessTest extends TestCase
         $this->assertSame('Found 1 children', $response['message']);
     }
 
+    // --- queue indicator ----------------------------------------------------
+
+    public function testQueueIndicatorCountsAccessibleTicketsOnly(): void
+    {
+        $this->mockQueries([[
+            ['ticket_id' => 2, 'ticket_pid' => 1],
+            ['ticket_id' => 9, 'ticket_pid' => 1],
+            ['ticket_id' => 9, 'ticket_pid' => 8],
+        ]]);
+        $response = $this->controller->getBatchParentStatus('1,8,777');
+
+        $this->assertTrue($response['success']);
+        $this->assertSame([
+            1 => ['is_parent' => true, 'child_count' => 1],
+            8 => ['is_parent' => false, 'child_count' => 0],
+            777 => ['is_parent' => false, 'child_count' => 0],
+        ], $response['data']);
+    }
+
+    public function testQueueIndicatorIsRateLimited(): void
+    {
+        $_SESSION['subticket_rate_limit'] = ['requests' => [], 'blocked_until' => time() + 30];
+
+        $this->assertFalse($this->controller->getBatchParentStatus('1')['success']);
+        $this->assertSame([], get_test_db_queries());
+    }
+
     // --- link and unlink ----------------------------------------------------
 
     public function testAgentLinksTicketsOfOwnDepartment(): void

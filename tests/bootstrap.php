@@ -355,15 +355,20 @@ if (!function_exists('db_input')) {
     /**
      * Mock db_input for escaping SQL values (osTicket function)
      *
-     * In real osTicket, this escapes values for SQL queries.
-     * In tests, we just cast to string since we're mocking the DB anyway.
+     * Same rule as osTicket: plain numbers are returned as they are,
+     * everything else is escaped and, unless $quote is false, quoted.
      *
      * @param mixed $value Value to escape
+     * @param bool $quote Add quotes
      * @return string Escaped value
      */
-    function db_input($value) {
-        // Simple mock: just convert to string and escape single quotes
-        return addslashes((string)$value);
+    function db_input($value, $quote = true) {
+        $value = (string)$value;
+        if (preg_match('/^(?:\d+\.\d+|[1-9]\d*)$/', $value)) {
+            return $value;
+        }
+
+        return $quote ? "'" . addslashes($value) . "'" : addslashes($value);
     }
 }
 

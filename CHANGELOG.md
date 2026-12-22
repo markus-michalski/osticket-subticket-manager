@@ -11,14 +11,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Changed
-- Link, unlink and auto-link require the role permission `ticket.link`, creating subtickets also requires `ticket.create`
-- Administrators follow the same department rules as in osTicket itself
+- Nothing yet
 
 ### Deprecated
 - Nothing yet
 
 ### Removed
 - Nothing yet
+
+### Fixed
+- Nothing yet
+
+### Security
+- Nothing yet
+
+## [2.1.0] - 2026-12-23
+
+### Changed
+- Link, unlink and auto-link require the role permission `ticket.link`, creating subtickets also requires `ticket.create`
+- Administrators follow the same department rules as in osTicket itself
 
 ### Fixed
 - Agents without administrator rights can link and unlink tickets again (#15)
@@ -91,3 +102,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add missing Queue mock for PHPUnit tests
 
 [2.0.3]: https://github.com/markus-michalski/osticket-subticket-manager/releases/tag/v2.0.3
+[Unreleased]: https://github.com/markus-michalski/osticket-subticket-manager/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/markus-michalski/osticket-subticket-manager/releases/tag/v2.1.0

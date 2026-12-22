@@ -81,6 +81,7 @@ class SubticketPlugin extends Plugin
     private ?HierarchyService $hierarchyService = null;
     private ?TicketEventHandler $eventHandler = null;
     private ?PanelRenderer $panelRenderer = null;
+    private bool $queueIndicatorAdded = false;
 
     /**
      * Only one instance of this plugin makes sense
@@ -278,9 +279,9 @@ class SubticketPlugin extends Plugin
      * the indicator keeps working when staff reach a queue via PJAX.
      *
      * @param string $buffer Response body collected by ob_start()
-     * @param int    $phase  PHP_OUTPUT_HANDLER_* flags, a flush calls this again
+     * @param int    $phase  PHP_OUTPUT_HANDLER_* flags, PHP calls this for every flush and clean
      */
-    public function injectQueueIndicatorScript(string $buffer, int $phase = PHP_OUTPUT_HANDLER_START): string
+    public function injectQueueIndicatorScript(string $buffer, int $phase = PHP_OUTPUT_HANDLER_FINAL): string
     {
         if (!$this->eventHandler->acceptsQueueIndicator($this->getResponseHeaders())) {
             return $buffer;
@@ -289,7 +290,13 @@ class SubticketPlugin extends Plugin
         $snippet = $this->panelRenderer->getQueueIndicatorJavaScript();
 
         if (isset($_SERVER['HTTP_X_PJAX'])) {
-            return ($phase & PHP_OUTPUT_HANDLER_START) ? $snippet . "\n" . $buffer : $buffer;
+            if ($this->queueIndicatorAdded || ($phase & PHP_OUTPUT_HANDLER_CLEAN)) {
+                return $buffer;
+            }
+
+            $this->queueIndicatorAdded = true;
+
+            return $snippet . "\n" . $buffer;
         }
 
         return PanelRenderer::insertBeforeHeadEnd($buffer, $snippet);

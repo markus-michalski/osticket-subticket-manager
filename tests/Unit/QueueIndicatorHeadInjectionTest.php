@@ -96,7 +96,8 @@ class QueueIndicatorHeadInjectionTest extends TestCase
 
         $_SERVER['HTTP_X_PJAX'] = 'true';
         try {
-            $first = $plugin->injectQueueIndicatorScript('a', PHP_OUTPUT_HANDLER_START | PHP_OUTPUT_HANDLER_FLUSH);
+            $plugin->injectQueueIndicatorScript('x', PHP_OUTPUT_HANDLER_START | PHP_OUTPUT_HANDLER_CLEAN);
+            $first = $plugin->injectQueueIndicatorScript('a', PHP_OUTPUT_HANDLER_FLUSH);
             $last = $plugin->injectQueueIndicatorScript('b', PHP_OUTPUT_HANDLER_FINAL);
         } finally {
             unset($_SERVER['HTTP_X_PJAX']);
@@ -112,9 +113,8 @@ class QueueIndicatorHeadInjectionTest extends TestCase
         $address = stream_socket_get_name($socket, false);
         fclose($socket);
 
-        $null = ['file', '/dev/null', 'w'];
         $fixture = dirname(__DIR__) . '/fixtures/queue-page-server.php';
-        $server = proc_open([PHP_BINARY, '-S', $address, $fixture], [1 => $null, 2 => $null], $pipes);
+        $server = proc_open([PHP_BINARY, '-S', $address, $fixture], [1 => ['null'], 2 => ['null']], $pipes);
 
         try {
             for ($i = 0; $i < 100 && !($up = @stream_socket_client('tcp://' . $address)); $i++) {

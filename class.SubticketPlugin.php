@@ -81,6 +81,7 @@ class SubticketPlugin extends Plugin
     private ?HierarchyService $hierarchyService = null;
     private ?TicketEventHandler $eventHandler = null;
     private ?PanelRenderer $panelRenderer = null;
+    private bool $queueIndicatorAdded = false;
 
     /**
      * Only one instance of this plugin makes sense
@@ -261,18 +262,7 @@ class SubticketPlugin extends Plugin
      */
     private function loadQueueIndicatorScript(): void
     {
-        global $__test_is_staff_area;
-        $isStaffArea = isset($__test_is_staff_area) ? $__test_is_staff_area : defined('STAFFINC_DIR');
-
-        if (!$isStaffArea) {
-            return;
-        }
-
         if (!$this->eventHandler->shouldLoadQueueIndicator()) {
-            return;
-        }
-
-        if (defined('PHPUNIT_RUNNING')) {
             return;
         }
 
@@ -288,17 +278,36 @@ class SubticketPlugin extends Plugin
      * the top of such fragments, and the loader is prepended the same way so
      * the indicator keeps working when staff reach a queue via PJAX.
      *
-     * @param string $buffer Complete response body collected by ob_start()
+     * @param string $buffer Response body collected by ob_start()
+     * @param int    $phase  PHP_OUTPUT_HANDLER_* flags, PHP calls this for every flush and clean
      */
-    public function injectQueueIndicatorScript(string $buffer): string
+    public function injectQueueIndicatorScript(string $buffer, int $phase = PHP_OUTPUT_HANDLER_FINAL): string
     {
+        if (!$this->eventHandler->acceptsQueueIndicator($this->getResponseHeaders())) {
+            return $buffer;
+        }
+
         $snippet = $this->panelRenderer->getQueueIndicatorJavaScript();
 
         if (isset($_SERVER['HTTP_X_PJAX'])) {
+            if ($this->queueIndicatorAdded || ($phase & PHP_OUTPUT_HANDLER_CLEAN)) {
+                return $buffer;
+            }
+
+            $this->queueIndicatorAdded = true;
+
             return $snippet . "\n" . $buffer;
         }
 
         return PanelRenderer::insertBeforeHeadEnd($buffer, $snippet);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function getResponseHeaders(): array
+    {
+        return headers_list();
     }
 
     /**

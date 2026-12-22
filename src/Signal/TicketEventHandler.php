@@ -194,6 +194,34 @@ final class TicketEventHandler
     }
 
     /**
+     * Check if the queue indicator may be added to the finished response
+     *
+     * Call this when the page is finished. OSTSCPINC, which is set for staff
+     * pages only, and the content type are not available during bootstrap.
+     * Responses with a fixed length must keep their size.
+     *
+     * @param array<int, string> $headers Response headers, see headers_list()
+     */
+    public function acceptsQueueIndicator(array $headers): bool
+    {
+        if (!defined('OSTSCPINC')) {
+            return false;
+        }
+
+        foreach ($headers as $header) {
+            if (stripos($header, 'Content-Length:') === 0) {
+                return false;
+            }
+
+            if (stripos($header, 'Content-Type:') === 0 && stripos($header, 'text/html') === false) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * Log message
      */
     private function log(string $title, string $message = ''): void

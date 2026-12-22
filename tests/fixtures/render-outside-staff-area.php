@@ -1,7 +1,8 @@
 <?php
 /**
  * Runs the ticket handlers in a process without OSTSCPINC, as osTicket does
- * for every page outside scp/. Prints the panel HTML and the query count.
+ * for every page outside scp/. Prints the panel HTML, the query count and
+ * whether the queue indicator would be added.
  */
 
 define('PHPUNIT_RUNNING', true);
@@ -71,4 +72,8 @@ $handler = new SubticketManager\Signal\TicketEventHandler(
 $html = $handler->onTicketView(new Ticket(), 'token');
 $handler->onTicketCreated(new Ticket());
 
-echo json_encode(['html' => $html, 'queries' => $queries]);
+echo json_encode([
+    'html' => $html,
+    'queries' => $queries,
+    'indicator' => $handler->acceptsQueueIndicator([]),
+]);

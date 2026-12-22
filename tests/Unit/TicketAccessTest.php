@@ -354,7 +354,11 @@ class TicketAccessTest extends TestCase
         $script = dirname(__DIR__) . '/fixtures/render-outside-staff-area.php';
         $output = shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($script));
 
-        $this->assertSame(['html' => '', 'queries' => 0], json_decode((string)$output, true), (string)$output);
+        $this->assertSame(
+            ['html' => '', 'queries' => 0, 'indicator' => false],
+            json_decode((string)$output, true),
+            (string)$output
+        );
     }
 
     public function testNothingIsRenderedWithoutAgent(): void

@@ -71,4 +71,8 @@ $handler = new SubticketManager\Signal\TicketEventHandler(
 $html = $handler->onTicketView(new Ticket(), 'token');
 $handler->onTicketCreated(new Ticket());
 
-echo json_encode(['html' => $html, 'queries' => $queries]);
+echo json_encode([
+    'html' => $html,
+    'queries' => $queries,
+    'indicator' => $handler->acceptsQueueIndicator([]),
+]);

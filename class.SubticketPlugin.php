@@ -261,18 +261,7 @@ class SubticketPlugin extends Plugin
      */
     private function loadQueueIndicatorScript(): void
     {
-        global $__test_is_staff_area;
-        $isStaffArea = isset($__test_is_staff_area) ? $__test_is_staff_area : defined('STAFFINC_DIR');
-
-        if (!$isStaffArea) {
-            return;
-        }
-
         if (!$this->eventHandler->shouldLoadQueueIndicator()) {
-            return;
-        }
-
-        if (defined('PHPUNIT_RUNNING')) {
             return;
         }
 
@@ -292,6 +281,10 @@ class SubticketPlugin extends Plugin
      */
     public function injectQueueIndicatorScript(string $buffer): string
     {
+        if (!$this->eventHandler->acceptsQueueIndicator($this->getResponseHeaders())) {
+            return $buffer;
+        }
+
         $snippet = $this->panelRenderer->getQueueIndicatorJavaScript();
 
         if (isset($_SERVER['HTTP_X_PJAX'])) {
@@ -299,6 +292,14 @@ class SubticketPlugin extends Plugin
         }
 
         return PanelRenderer::insertBeforeHeadEnd($buffer, $snippet);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function getResponseHeaders(): array
+    {
+        return headers_list();
     }
 
     /**

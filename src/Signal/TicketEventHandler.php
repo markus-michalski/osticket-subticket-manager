@@ -194,6 +194,34 @@ final class TicketEventHandler
     }
 
     /**
+     * Check if the queue indicator may be added to the finished response
+     *
+     * Only known at the end of the request: osTicket marks the staff panel
+     * after the plugin bootstrap, and pages set their content type late.
+     * Responses with a fixed length must keep their size.
+     *
+     * @param array<int, string> $headers Response headers, see headers_list()
+     */
+    public function acceptsQueueIndicator(array $headers): bool
+    {
+        if (!defined('OSTSCPINC')) {
+            return false;
+        }
+
+        foreach ($headers as $header) {
+            if (stripos($header, 'Content-Length:') === 0) {
+                return false;
+            }
+
+            if (stripos($header, 'Content-Type:') === 0 && stripos($header, 'text/html') === false) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * Log message
      */
     private function log(string $title, string $message = ''): void

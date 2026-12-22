@@ -38,12 +38,75 @@ class QueueIndicatorHeadInjectionTest extends TestCase
         parent::tearDown();
     }
 
-    public function testBootstrapOnQueuePageEmitsNoOutput()
+    /**
+     * Runs a queue page request: bootstrap(), then the page prints its output
+     */
+    private function renderPage(string $page, ?SubticketPlugin $plugin = null): string
     {
-        $this->expectOutputString('');
+        ob_start();
+        $level = ob_get_level();
+        ($plugin ?? new TestableSubticketPlugin())->bootstrap();
+        $printed = ob_get_level() > $level;
+        echo $page;
+        while (ob_get_level() > $level) {
+            ob_end_flush();
+        }
 
-        $plugin = new TestableSubticketPlugin();
-        $plugin->bootstrap();
+        $this->assertTrue($printed, 'bootstrap() has to start the output buffer');
+
+        return (string)ob_get_clean();
+    }
+
+    public function testQueuePageContainsTheLoaderInHead()
+    {
+        $result = $this->renderPage(self::DOCUMENT);
+
+        $this->assertSame(0, strpos($result, '<!DOCTYPE html>'));
+        $this->assertSame(1, substr_count($result, '<script>'), 'Loader must be injected exactly once');
+        $this->assertLessThan(strpos($result, '</head>'), strpos($result, 'queue-indicator.js'));
+    }
+
+    public function testOtherContentTypesStayUnchanged()
+    {
+        // PHP returns no headers on the command line
+        $plugin = new class extends TestableSubticketPlugin {
+            protected function getResponseHeaders(): array
+            {
+                return ['Content-Type: text/csv'];
+            }
+        };
+
+        $this->assertSame(self::DOCUMENT, $this->renderPage(self::DOCUMENT, $plugin));
+    }
+
+    /**
+     * @dataProvider responseProvider
+     * @param array<int, string> $headers
+     */
+    public function testLoaderIsAddedToHtmlPagesOnly(array $headers, bool $expected)
+    {
+        $handler = new SubticketManager\Signal\TicketEventHandler(
+            new SubticketManager\Hierarchy\HierarchyService(),
+            new PanelRenderer('/plugin')
+        );
+
+        $this->assertSame($expected, $handler->acceptsQueueIndicator($headers));
+    }
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    public function responseProvider(): array
+    {
+        return [
+            'no headers' => [[], true],
+            'html' => [['X-Test: 1', 'Content-Type: text/html; charset=UTF-8'], true],
+            'lower case' => [['content-type:text/html'], true],
+            'pdf' => [['Content-Type: application/pdf'], false],
+            'csv' => [['content-type: text/csv; charset=UTF-8'], false],
+            'json' => [['Content-type: application/json'], false],
+            'fixed length' => [['Content-Type: text/html', 'Content-Length: 12'], false],
+        ];
     }
 
     public function testSnippetIsInsertedBeforeClosingHead()
@@ -85,29 +148,13 @@ class QueueIndicatorHeadInjectionTest extends TestCase
         $this->assertSame(self::DOCUMENT, PanelRenderer::insertBeforeHeadEnd(self::DOCUMENT, ''));
     }
 
-    public function testBufferCallbackPlacesQueueIndicatorLoaderInHead()
-    {
-        $plugin = new TestableSubticketPlugin();
-        $plugin->bootstrap();
-
-        $result = $plugin->injectQueueIndicatorScript(self::DOCUMENT);
-
-        $this->assertSame(0, strpos($result, '<!DOCTYPE html>'));
-        $this->assertStringContainsString('queue-indicator.js', $result);
-        $this->assertLessThan(strpos($result, '</head>'), strpos($result, 'queue-indicator.js'));
-        $this->assertSame(1, substr_count($result, '<script>'),
-            'Loader must be injected exactly once');
-    }
-
-    public function testBufferCallbackPrependsLoaderToPjaxFragment()
+    public function testPjaxFragmentStartsWithTheLoader()
     {
         $fragment = "<div id=\"content\">queue rows</div>\n";
         $_SERVER['HTTP_X_PJAX'] = 'true';
 
         try {
-            $plugin = new TestableSubticketPlugin();
-            $plugin->bootstrap();
-            $result = $plugin->injectQueueIndicatorScript($fragment);
+            $result = $this->renderPage($fragment);
         } finally {
             unset($_SERVER['HTTP_X_PJAX']);
         }

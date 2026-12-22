@@ -1,7 +1,8 @@
 <?php
 /**
  * Runs the ticket handlers in a process without OSTSCPINC, as osTicket does
- * for every page outside scp/. Prints the panel HTML and the query count.
+ * for every page outside scp/. Prints the panel HTML, the query count and
+ * whether the queue indicator would be added.
  */
 
 define('PHPUNIT_RUNNING', true);

@@ -46,15 +46,17 @@ class QueueIndicatorHeadInjectionTest extends TestCase
         ob_start();
         $level = ob_get_level();
         ($plugin ?? new TestableSubticketPlugin())->bootstrap();
-        $printed = ob_get_level() > $level;
+        $buffered = ob_get_level() > $level;
         echo $page;
         while (ob_get_level() > $level) {
             ob_end_flush();
         }
 
-        $this->assertTrue($printed, 'bootstrap() has to start the output buffer');
+        $result = (string)ob_get_clean();
 
-        return (string)ob_get_clean();
+        $this->assertTrue($buffered, 'bootstrap() has to start the output buffer');
+
+        return $result;
     }
 
     public function testQueuePageContainsTheLoaderInHead()
@@ -77,6 +79,60 @@ class QueueIndicatorHeadInjectionTest extends TestCase
         };
 
         $this->assertSame(self::DOCUMENT, $this->renderPage(self::DOCUMENT, $plugin));
+
+        $_SERVER['HTTP_X_PJAX'] = 'true';
+        try {
+            $this->assertSame(self::DOCUMENT, $this->renderPage(self::DOCUMENT, $plugin));
+        } finally {
+            unset($_SERVER['HTTP_X_PJAX']);
+        }
+    }
+
+    public function testFlushedPjaxResponseContainsTheLoaderOnce()
+    {
+        $plugin = new TestableSubticketPlugin();
+        $plugin->bootstrap();
+        ob_end_clean();
+
+        $_SERVER['HTTP_X_PJAX'] = 'true';
+        try {
+            $first = $plugin->injectQueueIndicatorScript('a', PHP_OUTPUT_HANDLER_START | PHP_OUTPUT_HANDLER_FLUSH);
+            $last = $plugin->injectQueueIndicatorScript('b', PHP_OUTPUT_HANDLER_FINAL);
+        } finally {
+            unset($_SERVER['HTTP_X_PJAX']);
+        }
+
+        $this->assertStringContainsString('queue-indicator.js', $first);
+        $this->assertSame('b', $last);
+    }
+
+    public function testContentTypeIsReadFromTheRealResponse()
+    {
+        $socket = stream_socket_server('tcp://127.0.0.1:0');
+        $address = stream_socket_get_name($socket, false);
+        fclose($socket);
+
+        $null = ['file', '/dev/null', 'w'];
+        $fixture = dirname(__DIR__) . '/fixtures/queue-page-server.php';
+        $server = proc_open([PHP_BINARY, '-S', $address, $fixture], [1 => $null, 2 => $null], $pipes);
+
+        try {
+            for ($i = 0; $i < 100 && !($up = @stream_socket_client('tcp://' . $address)); $i++) {
+                usleep(50000);
+            }
+            $this->assertNotFalse($up, 'The web server did not start');
+            fclose($up);
+
+            $context = stream_context_create(['http' => ['header' => 'X-PJAX: true', 'timeout' => 10]]);
+            $csv = file_get_contents("http://$address/?type=text/csv", false, $context);
+            $html = file_get_contents("http://$address/?type=text/html", false, $context);
+        } finally {
+            proc_terminate($server);
+            proc_close($server);
+        }
+
+        $this->assertSame('content', $csv);
+        $this->assertStringContainsString('queue-indicator.js', (string)$html);
     }
 
     /**

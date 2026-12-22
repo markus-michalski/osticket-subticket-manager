@@ -277,9 +277,10 @@ class SubticketPlugin extends Plugin
      * the top of such fragments, and the loader is prepended the same way so
      * the indicator keeps working when staff reach a queue via PJAX.
      *
-     * @param string $buffer Complete response body collected by ob_start()
+     * @param string $buffer Response body collected by ob_start()
+     * @param int    $phase  PHP_OUTPUT_HANDLER_* flags, a flush calls this again
      */
-    public function injectQueueIndicatorScript(string $buffer): string
+    public function injectQueueIndicatorScript(string $buffer, int $phase = PHP_OUTPUT_HANDLER_START): string
     {
         if (!$this->eventHandler->acceptsQueueIndicator($this->getResponseHeaders())) {
             return $buffer;
@@ -288,7 +289,7 @@ class SubticketPlugin extends Plugin
         $snippet = $this->panelRenderer->getQueueIndicatorJavaScript();
 
         if (isset($_SERVER['HTTP_X_PJAX'])) {
-            return $snippet . "\n" . $buffer;
+            return ($phase & PHP_OUTPUT_HANDLER_START) ? $snippet . "\n" . $buffer : $buffer;
         }
 
         return PanelRenderer::insertBeforeHeadEnd($buffer, $snippet);

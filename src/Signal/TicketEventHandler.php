@@ -196,8 +196,8 @@ final class TicketEventHandler
     /**
      * Check if the queue indicator may be added to the finished response
      *
-     * Only known at the end of the request: osTicket marks the staff panel
-     * after the plugin bootstrap, and pages set their content type late.
+     * Call this when the page is finished. OSTSCPINC, which is set for staff
+     * pages only, and the content type are not available during bootstrap.
      * Responses with a fixed length must keep their size.
      *
      * @param array<int, string> $headers Response headers, see headers_list()

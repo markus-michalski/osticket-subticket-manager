@@ -701,7 +701,7 @@ class SubticketController {
      *
      * Returns parent status (is_parent, child_count) for multiple ticket IDs.
      * Used by queue-indicator.js to show parent icons in ticket lists.
-     * Counts the tickets the agent has access to.
+     * Counts the tickets the agent sees in ticket lists.
      *
      * @param string $ticketIds Comma-separated list of ticket IDs
      * @return array Success response with parent status data

@@ -200,10 +200,13 @@ class TicketAccessTest extends TestCase
         };
 
         \ParentTicketDecoration::annotate($query);
-        $filters = $query->annotations['_child_count']->filters;
+        $children = $query->annotations['_child_count'];
+        $filters = $children->filters;
 
         $this->assertCount(2, $filters);
-        $this->assertArrayHasKey('ticket_pid', $filters[0]);
+        $this->assertSame('ticket_id', $filters[0]['ticket_pid']->field);
+        $this->assertSame(1, $filters[0]['ticket_pid']->level, 'Has to refer to the ticket of the outer query');
+        $this->assertSame(['ticket_id', true], $children->aggregates['count']->args);
         if ($visibility) {
             $this->assertInstanceOf(\MockTicketsVisibility::class, $filters[1]);
         } else {
@@ -217,6 +220,15 @@ class TicketAccessTest extends TestCase
     public function annotationProvider(): array
     {
         return ['agent' => [new \Staff([1]), true], 'no agent' => [null, false]];
+    }
+
+    public function testVisibleTicketsAreLimitedToTheGivenIds(): void
+    {
+        $guard = new \SubticketManager\Security\TicketAccessGuard();
+        $this->assertSame([1], $guard->filterVisible([1, 9]));
+
+        $GLOBALS['thisstaff'] = null;
+        $this->assertSame([], $guard->filterVisible([1]));
     }
 
     // --- link and unlink ----------------------------------------------------
@@ -325,6 +337,16 @@ class TicketAccessTest extends TestCase
             $this->assertStringNotContainsString($hidden, $html);
         }
         $this->assertStringContainsString('Unlink from Parent', $html);
+    }
+
+    public function testPanelScriptUrlChangesWithTheFile(): void
+    {
+        $modified = filemtime(dirname(__DIR__, 2) . '/js/subticket-panel.js');
+
+        $this->assertStringContainsString(
+            "subticket-panel.js?v=$modified",
+            $this->plugin->onTicketView($GLOBALS['__test_tickets'][1])
+        );
     }
 
     public function testNothingIsRenderedOrLinkedOutsideTheStaffArea(): void

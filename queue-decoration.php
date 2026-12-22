@@ -24,8 +24,8 @@ class ParentTicketDecoration extends QueueColumnAnnotation {
     /**
      * Annotate the query with child ticket count
      *
-     * Adds a subquery that counts the child tickets the current agent has
-     * access to.
+     * Adds a subquery that counts the child tickets the current agent sees
+     * in ticket lists.
      *
      * @param QuerySet $query The query to annotate
      * @param string|false $name Optional name for the annotation field

@@ -195,15 +195,24 @@ if (!class_exists('Ticket')) {
 // Mock the ORM expressions used by queue-decoration.php
 if (!class_exists('SqlField')) {
     class SqlField {
+        public $field;
+        public $level;
+
         public function __construct($field, $level = 0) {
+            $this->field = $field;
+            $this->level = $level;
         }
     }
 }
 
 if (!class_exists('SqlAggregate')) {
     class SqlAggregate {
+        public $args;
+
         public static function COUNT($field, $distinct = false) {
-            return new self();
+            $count = new self();
+            $count->args = array($field, $distinct);
+            return $count;
         }
     }
 }
@@ -415,6 +424,7 @@ class MockTicketsVisibility {
  */
 class MockTicketQuery implements IteratorAggregate {
     public $filters = array();
+    public $aggregates = array();
 
     public function filter($filter) {
         $this->filters[] = $filter;
@@ -430,6 +440,7 @@ class MockTicketQuery implements IteratorAggregate {
     }
 
     public function aggregate($aggregate) {
+        $this->aggregates = $aggregate;
         return $this;
     }
 

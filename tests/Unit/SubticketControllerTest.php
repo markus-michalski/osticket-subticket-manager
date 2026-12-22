@@ -45,6 +45,7 @@ class SubticketControllerTest extends TestCase
 
         // Create controller instance (GREEN phase - now works!)
         $this->controller = new \SubticketController($this->plugin);
+        $this->mockStaffPermissions(true);
 
         // Setup test ticket data
         $this->testTickets = array(
@@ -522,7 +523,7 @@ class SubticketControllerTest extends TestCase
         $this->mockStaffPermissions(true);
 
         // Test invalid parent ticket IDs
-        $invalidIds = array(null, 0, -1, 'abc');
+        $invalidIds = array(null, '', ' ');
         $childId = $this->testTickets['child1']['ticket_id'];
 
         foreach ($invalidIds as $invalidId) {
@@ -530,7 +531,7 @@ class SubticketControllerTest extends TestCase
             $response = $this->controller->linkExistingTicket($childId, $invalidId, 'valid-csrf-token-12345');
 
             $this->assertFalse($response['success']);
-            $this->assertEquals('Invalid parent ticket ID/number', $response['message']);
+            $this->assertEquals('Invalid parent ticket number', $response['message']);
             $this->assertEmpty($response['data']);
         }
 
@@ -622,6 +623,7 @@ class SubticketControllerTest extends TestCase
         // Mock FAILED link operation: Child ticket doesn't exist
         // Plugin's linkTicket() checks existence with SELECT queries
         $this->mockMultipleDbQueries(array(
+            array(array('ticket_id' => 1)), // Parent number -> ID conversion
             array(), // Child doesn't exist (empty result)
             array(array('ticket_id' => 1)) // Parent exists (not reached if child check fails first)
         ));

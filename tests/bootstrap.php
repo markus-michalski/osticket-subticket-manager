@@ -128,10 +128,46 @@ if (!class_exists('Ticket')) {
             $this->data = $data;
         }
 
+        const PERM_LINK = 'ticket.link';
+        const PERM_CREATE = 'ticket.create';
+
+        /**
+         * Tickets registered in $__test_tickets win. For every other id
+         * $__test_ticket_access decides whether an accessible ticket exists.
+         */
         public static function lookup($id) {
-            // Return null (ticket not found) by default
-            // Tests can override by mocking database queries
-            return null;
+            global $__test_tickets, $__test_ticket_access;
+
+            if (isset($__test_tickets[$id])) {
+                return $__test_tickets[$id];
+            }
+
+            return $__test_ticket_access === true
+                ? new self(array('ticket_id' => $id, 'dept_id' => 1))
+                : null;
+        }
+
+        public static function objects() {
+            return new MockTicketQuery();
+        }
+
+        public function getDeptId() {
+            return $this->data['dept_id'] ?? 1;
+        }
+
+        public function getDept() {
+            return new Dept($this->data['dept_id'] ?? 1);
+        }
+
+        /**
+         * Same rule as osTicket: department access first, then the role
+         */
+        public function checkStaffPerm($staff, $perm = null) {
+            if (!$staff instanceof Staff || !$staff->canAccessDept($this->getDept())) {
+                return false;
+            }
+
+            return $perm === null || $staff->getRole($this->getDept())->hasPerm($perm);
         }
 
         public function getId() {
@@ -152,6 +188,117 @@ if (!class_exists('Ticket')) {
 
         public function getParentId() {
             return $this->data['ticket_pid'] ?? null;
+        }
+    }
+}
+
+// Mock the ORM expressions used by queue-decoration.php
+if (!class_exists('SqlField')) {
+    class SqlField {
+        public $field;
+        public $level;
+
+        public function __construct($field, $level = 0) {
+            $this->field = $field;
+            $this->level = $level;
+        }
+    }
+}
+
+if (!class_exists('SqlAggregate')) {
+    class SqlAggregate {
+        public $args;
+
+        public static function COUNT($field, $distinct = false) {
+            $count = new self();
+            $count->args = array($field, $distinct);
+            return $count;
+        }
+    }
+}
+
+// Mock Dept, Role and Staff with osTicket's method signatures
+if (!class_exists('Dept')) {
+    class Dept {
+        private $id;
+
+        public function __construct($id) {
+            $this->id = (int)$id;
+        }
+
+        public static function lookup($id) {
+            return (int)$id > 0 && (int)$id < 900 ? new self($id) : null;
+        }
+
+        public function getId() {
+            return $this->id;
+        }
+    }
+}
+
+if (!class_exists('Role')) {
+    class Role {
+        private $perms;
+
+        public function __construct(array $perms) {
+            $this->perms = $perms;
+        }
+
+        public function hasPerm($perm) {
+            return in_array($perm, $this->perms, true);
+        }
+    }
+}
+
+if (!class_exists('Staff')) {
+    class Staff {
+        private $depts;
+        private $perms;
+
+        public function __construct(
+            array $depts = array(1, 5),
+            array $perms = array('ticket.link', 'ticket.create')
+        ) {
+            $this->depts = $depts;
+            $this->perms = $perms;
+        }
+
+        public function getId() {
+            return 1;
+        }
+
+        public function isStaff() {
+            global $__test_staff_permission;
+            return $__test_staff_permission;
+        }
+
+        /**
+         * Stands for the Q object of osTicket, see MockTicketQuery
+         */
+        public function getTicketsVisibility($exclude_archived = false) {
+            return new MockTicketsVisibility($this->depts);
+        }
+
+        /**
+         * osTicket accepts a Dept object only; an id is always refused
+         */
+        public function canAccessDept($dept) {
+            return $dept instanceof Dept && in_array($dept->getId(), $this->depts, true);
+        }
+
+        /**
+         * $perms applies to every department, or is a map of
+         * department id => permissions. Like osTicket, departments without
+         * an own role allow creating tickets only.
+         */
+        public function getRole($dept = null) {
+            $byDept = is_array(reset($this->perms));
+            if (!$byDept) {
+                return new Role($this->perms);
+            }
+
+            $id = $dept instanceof Dept ? $dept->getId() : 0;
+            return new Role($this->perms[$id] ?? array('ticket.create'));
         }
     }
 }
@@ -244,15 +391,76 @@ if (!function_exists('db_input')) {
     /**
      * Mock db_input for escaping SQL values (osTicket function)
      *
-     * In real osTicket, this escapes values for SQL queries.
-     * In tests, we just cast to string since we're mocking the DB anyway.
+     * Same rule as osTicket: plain numbers are returned as they are,
+     * everything else is escaped and, unless $quote is false, quoted.
      *
      * @param mixed $value Value to escape
+     * @param bool $quote Add quotes
      * @return string Escaped value
      */
-    function db_input($value) {
-        // Simple mock: just convert to string and escape single quotes
-        return addslashes((string)$value);
+    function db_input($value, $quote = true) {
+        $value = (string)$value;
+        if (preg_match('/^(?:\d+\.\d+|[1-9]\d*)$/', $value)) {
+            return $value;
+        }
+
+        return $quote ? "'" . addslashes($value) . "'" : addslashes($value);
+    }
+}
+
+/**
+ * Mock for the visibility rule of an agent
+ */
+class MockTicketsVisibility {
+    public $depts;
+
+    public function __construct(array $depts) {
+        $this->depts = $depts;
+    }
+}
+
+/**
+ * Mock for Ticket::objects(), searches the tickets in $__test_tickets
+ */
+class MockTicketQuery implements IteratorAggregate {
+    public $filters = array();
+    public $aggregates = array();
+
+    public function filter($filter) {
+        $this->filters[] = $filter;
+        return $this;
+    }
+
+    public function distinct($field) {
+        return $this;
+    }
+
+    public function values_flat($field) {
+        return $this;
+    }
+
+    public function aggregate($aggregate) {
+        $this->aggregates = $aggregate;
+        return $this;
+    }
+
+    public function getIterator(): Traversable {
+        global $__test_tickets;
+
+        $rows = array();
+        foreach ($__test_tickets as $id => $ticket) {
+            foreach ($this->filters as $filter) {
+                $match = $filter instanceof MockTicketsVisibility
+                    ? in_array($ticket->getDeptId(), $filter->depts, true)
+                    : in_array($id, $filter['ticket_id__in'], true);
+                if (!$match) {
+                    continue 2;
+                }
+            }
+            $rows[] = array($id);
+        }
+
+        return new ArrayIterator($rows);
     }
 }
 
@@ -287,6 +495,7 @@ $GLOBALS['__test_staff_permission'] = false;
 $GLOBALS['__test_signals'] = array();
 $GLOBALS['__test_is_staff_area'] = true; // Default: staff area
 $GLOBALS['__test_ticket_access'] = true; // Default: allow ticket access in tests
+$GLOBALS['__test_tickets'] = array(); // ticket id => Ticket, see Ticket::lookup()
 
 // Mock global osTicket objects for AJAX tests
 // These are used by SubticketController for CSRF and permission validation
@@ -300,12 +509,7 @@ $GLOBALS['ost'] = new class {
     }
 };
 
-$GLOBALS['thisstaff'] = new class {
-    public function isStaff() {
-        global $__test_staff_permission;
-        return $__test_staff_permission;
-    }
-};
+$GLOBALS['thisstaff'] = new Staff();
 
 /**
  * Reset test database query tracker and mock results

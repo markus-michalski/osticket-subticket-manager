@@ -29,6 +29,7 @@ class TicketViewPanelRenderingTest extends TestCase
 
         // Create plugin instance
         $this->plugin = new TestableSubticketPlugin();
+        $GLOBALS['__test_staff_permission'] = true;
     }
 
     /**

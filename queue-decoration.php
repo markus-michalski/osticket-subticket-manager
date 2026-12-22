@@ -24,7 +24,8 @@ class ParentTicketDecoration extends QueueColumnAnnotation {
     /**
      * Annotate the query with child ticket count
      *
-     * Adds a subquery that counts the number of child tickets for each ticket.
+     * Adds a subquery that counts the child tickets the current agent sees
+     * in ticket lists.
      *
      * @param QuerySet $query The query to annotate
      * @param string|false $name Optional name for the annotation field
@@ -38,10 +39,17 @@ class ParentTicketDecoration extends QueueColumnAnnotation {
             return $query;
         }
 
+        global $thisstaff;
+        $visibility = $thisstaff instanceof Staff
+            ? $thisstaff->getTicketsVisibility()
+            : ['ticket_id' => 0];
+
+        // The visibility joins referrals and can repeat a ticket
         return $query->annotate([
             $name => Ticket::objects()
                 ->filter(['ticket_pid' => new SqlField('ticket_id', 1)])
-                ->aggregate(['count' => SqlAggregate::COUNT('ticket_id')])
+                ->filter($visibility)
+                ->aggregate(['count' => SqlAggregate::COUNT('ticket_id', true)])
         ]);
     }
 

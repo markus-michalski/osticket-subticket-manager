@@ -43,6 +43,7 @@ subticket_log('Plugin class file loaded: ' . __FILE__);
  * - Config\ConfigCache: Singleton for config caching
  * - Database\DatabaseService: Schema management
  * - Hierarchy\HierarchyService: Parent-child relationships
+ * - Security\TicketAccessGuard: Access of the current agent
  * - Signal\TicketEventHandler: Signal handlers
  * - UI\PanelRenderer: HTML rendering
  */
@@ -395,6 +396,17 @@ class SubticketPlugin extends Plugin
     {
         $this->ensureServicesInitialized();
         return $this->hierarchyService->getParent((int)$childId);
+    }
+
+    /**
+     * Get the internal ID for a ticket number
+     *
+     * @param string|int $number
+     */
+    public function getTicketIdByNumber($number): ?int
+    {
+        $this->ensureServicesInitialized();
+        return $this->hierarchyService->getTicketIdByNumber($number);
     }
 
     /**

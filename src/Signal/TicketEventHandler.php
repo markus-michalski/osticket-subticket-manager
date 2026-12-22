@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SubticketManager\Signal;
 
 use SubticketManager\Hierarchy\HierarchyService;
+use SubticketManager\Security\TicketAccessGuard;
 use SubticketManager\UI\PanelRenderer;
 
 /**
@@ -21,15 +22,21 @@ final class TicketEventHandler
 {
     private HierarchyService $hierarchyService;
     private PanelRenderer $panelRenderer;
+    private TicketAccessGuard $accessGuard;
 
     public function __construct(HierarchyService $hierarchyService, PanelRenderer $panelRenderer)
     {
         $this->hierarchyService = $hierarchyService;
         $this->panelRenderer = $panelRenderer;
+        $this->accessGuard = new TicketAccessGuard();
     }
 
     /**
      * Handle object.view signal - inject subticket panel into ticket view
+     *
+     * osTicket sends this signal in the client portal as well. The panel
+     * belongs to the staff panel only and shows no details of tickets the
+     * agent cannot open.
      *
      * @param mixed $object The object being viewed
      * @param string $csrfToken CSRF token for AJAX
@@ -38,6 +45,10 @@ final class TicketEventHandler
     public function onTicketView($object, string $csrfToken): string
     {
         $this->log('onTicketView() called', 'Object: ' . (is_object($object) ? get_class($object) : 'NULL'));
+
+        if (!$this->accessGuard->isStaffRequest()) {
+            return '';
+        }
 
         if (!$object) {
             $this->log('Object is null', 'Returning empty');
@@ -63,6 +74,14 @@ final class TicketEventHandler
         $parent = $this->hierarchyService->getParent($ticketId);
         $children = $this->hierarchyService->getChildren($ticketId);
 
+        if ($parent && !$this->accessGuard->canView((int)$parent['ticket_id'])) {
+            $parent = ['restricted' => true];
+        }
+
+        $children = array_values(array_filter($children, function (array $child): bool {
+            return $this->accessGuard->canView($child['id']);
+        }));
+
         $this->log('Parent ticket', $parent ? 'found' : 'none');
         $this->log('Children count', (string)count($children));
 
@@ -85,50 +104,23 @@ final class TicketEventHandler
             return;
         }
 
-        // Check session for parent ID (stored when opening create ticket page)
+        // Parent ID stored when the agent opened the new ticket form
         $parentId = $_SESSION['subticket_parent'] ?? null;
-
-        if (!$parentId) {
-            $this->log('No parent ID in session', 'Skipping auto-link');
-            return;
-        }
-
-        // SECURITY: Validate parentId is numeric and positive
-        if (!is_numeric($parentId) || (int)$parentId < 1) {
-            $this->log('Invalid parent ID in session', 'Security: rejecting non-numeric value');
-            unset($_SESSION['subticket_parent']);
-            return;
-        }
-
-        $parentId = (int)$parentId;
-        $childId = $object->getId();
-
-        if (!$childId) {
-            $this->log('No ticket ID on created object', 'Cannot auto-link');
-            return;
-        }
-
-        $this->log('Auto-linking ticket', "Child: $childId, Parent: $parentId");
-
-        try {
-            $parentId_escaped = db_input($parentId);
-            $childId_escaped = db_input($childId);
-
-            $sql = "UPDATE ost_ticket SET ticket_pid = $parentId_escaped WHERE ticket_id = $childId_escaped";
-            $result = db_query($sql);
-
-            if ($result) {
-                $this->log('Auto-link successful', "Ticket $childId linked to parent $parentId");
-            } else {
-                $this->log('Auto-link failed', 'Database update failed');
-            }
-        } catch (\Exception $e) {
-            $this->log('Auto-link exception', $e->getMessage());
-        }
-
-        // Clear from session
         unset($_SESSION['subticket_parent']);
-        $this->log('Cleared subticket_parent from session');
+
+        if (
+            !is_int($parentId)
+            || !$this->accessGuard->canLinkIn((int)$object->getDeptId())
+            || !$this->accessGuard->canLink($parentId)
+        ) {
+            $this->log('No usable parent ID in session', 'Skipping auto-link');
+            return;
+        }
+
+        $childId = (int)$object->getId();
+        $linked = $this->hierarchyService->linkTicket($childId, $parentId);
+
+        $this->log($linked ? 'Auto-link successful' : 'Auto-link failed', "Child: $childId, Parent: $parentId");
     }
 
     /**
@@ -145,24 +137,44 @@ final class TicketEventHandler
     /**
      * Store subticket parent in session from URL parameter
      *
-     * SECURITY: Validates that the parameter is numeric
+     * Accepted for the new ticket form in the staff panel only. Opening the
+     * form without the parameter clears an earlier value. The agent is not
+     * known yet during bootstrap, onTicketCreated() checks the access.
      */
     public function storeParentFromUrl(): void
     {
+        if (!$this->isStaffTicketForm()) {
+            return;
+        }
+
+        unset($_SESSION['subticket_parent']);
+
         if (!isset($_GET['subticket_parent'])) {
             return;
         }
 
-        $parentId = $_GET['subticket_parent'];
+        $parentId = filter_var($_GET['subticket_parent'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 
-        // SECURITY: Only accept numeric values
-        if (!is_numeric($parentId) || (int)$parentId < 1) {
-            $this->log('SECURITY: Invalid subticket_parent parameter', 'Rejecting: ' . var_export($parentId, true));
+        if ($parentId === false) {
+            $this->log('Invalid subticket_parent parameter');
             return;
         }
 
-        $_SESSION['subticket_parent'] = (int)$parentId;
+        $_SESSION['subticket_parent'] = $parentId;
         $this->log('Stored subticket_parent in session', (string)$parentId);
+    }
+
+    /**
+     * Check if the request opens the new ticket form (GET scp/tickets.php?a=open)
+     */
+    private function isStaffTicketForm(): bool
+    {
+        $script = $_SERVER['SCRIPT_NAME'] ?? '';
+
+        return ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST'
+            && basename($script) === 'tickets.php'
+            && basename(dirname($script)) === 'scp'
+            && ($_GET['a'] ?? '') === 'open';
     }
 
     /**

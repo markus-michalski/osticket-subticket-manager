@@ -2,8 +2,8 @@
 /**
  * Subticket Manager - Overview Page
  *
- * Shows all parent-child ticket relationships in the system.
- * Available to all staff members for better ticket management.
+ * Shows parent-child ticket relationships of the tickets the agent has
+ * access to.
  */
 
 require('staff.inc.php');
@@ -57,35 +57,31 @@ include(STAFFINC_DIR . 'header.inc.php');
     <h1>Ticket Hierarchies</h1>
 
     <p style="margin-bottom: 20px; color: #666;">
-        Übersicht aller Parent-Child Ticket-Beziehungen im System.
+        Übersicht der Parent-Child-Beziehungen deiner Tickets.
     </p>
 
     <?php
-    // Fetch all tickets with parent relationships
-    // Simple query - we'll use osTicket Ticket class to get subject
-    $sql = "SELECT t.ticket_id, t.number, t.ticket_pid,
-                   s.name as status,
-                   t.created
-            FROM ost_ticket t
-            LEFT JOIN ost_ticket_status s ON t.status_id = s.id
-            WHERE t.ticket_pid IS NOT NULL AND t.ticket_pid > 0
-            ORDER BY t.ticket_pid, t.created ASC
-            LIMIT 100";
+    // Fetch linked tickets the agent has access to
+    $tickets = Ticket::objects()
+        ->filter(array('ticket_pid__gt' => 0))
+        ->filter($thisstaff->getTicketsVisibility())
+        ->distinct('ticket_id')
+        ->order_by('ticket_pid', 'created')
+        ->limit(100);
 
-    $result = db_query($sql);
     $subtickets = array();
-
-    while ($row = db_fetch_array($result)) {
-        $parentId = $row['ticket_pid'];
-        if (!isset($subtickets[$parentId])) {
-            $subtickets[$parentId] = array();
+    foreach ($tickets as $ticket) {
+        if (!$ticket->checkStaffPerm($thisstaff)) {
+            continue;
         }
 
-        // Use osTicket Ticket class to get subject
-        $ticket = Ticket::lookup($row['ticket_id']);
-        $row['subject'] = $ticket ? $ticket->getSubject() : 'Unknown';
-
-        $subtickets[$parentId][] = $row;
+        $subtickets[$ticket->getPid()][] = array(
+            'ticket_id' => $ticket->getId(),
+            'number' => $ticket->getNumber(),
+            'subject' => $ticket->getSubject(),
+            'status' => $ticket->getStatus()->getName(),
+            'created' => $ticket->getCreateDate(),
+        );
     }
 
     // Get parent ticket info
@@ -95,7 +91,7 @@ include(STAFFINC_DIR . 'header.inc.php');
     if (!empty($parentIds)) {
         foreach ($parentIds as $parentId) {
             $ticket = Ticket::lookup($parentId);
-            if ($ticket) {
+            if ($ticket && $ticket->checkStaffPerm($thisstaff)) {
                 $parents[$parentId] = array(
                     'ticket_id' => $parentId,
                     'number' => $ticket->getNumber(),
@@ -103,11 +99,7 @@ include(STAFFINC_DIR . 'header.inc.php');
                     'status' => $ticket->getStatus()->getName()
                 );
             } else {
-                $parents[$parentId] = array(
-                    'number' => 'Unknown',
-                    'subject' => 'Unknown',
-                    'status' => 'Unknown'
-                );
+                $parents[$parentId] = null;
             }
         }
     }
@@ -132,9 +124,10 @@ include(STAFFINC_DIR . 'header.inc.php');
             </tr>
             <?php else: ?>
             <?php foreach ($subtickets as $parentId => $children):
-                $parent = $parents[$parentId] ?? array('number' => 'Unknown', 'subject' => 'Unknown', 'status' => 'Unknown');
+                $parent = $parents[$parentId];
             ?>
             <tr>
+                <?php if ($parent): ?>
                 <td>
                     <a href="tickets.php?id=<?php echo $parentId; ?>" target="_blank">
                         #<?php echo Format::htmlchars($parent['number']); ?>
@@ -142,6 +135,9 @@ include(STAFFINC_DIR . 'header.inc.php');
                 </td>
                 <td><?php echo Format::htmlchars($parent['subject']); ?></td>
                 <td><?php echo Format::htmlchars($parent['status']); ?></td>
+                <?php else: ?>
+                <td colspan="3"><em>Kein Zugriff auf das Parent-Ticket</em></td>
+                <?php endif; ?>
                 <td style="text-align: center;"><strong><?php echo count($children); ?></strong></td>
                 <td>
                     <ul style="margin: 0; padding-left: 20px;">

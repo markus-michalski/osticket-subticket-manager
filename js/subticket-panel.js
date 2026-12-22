@@ -94,16 +94,15 @@
          * @param {string} csrfToken CSRF token
          */
         showLinkParentDialog: function(ticketId, csrfToken) {
-            var parentId = prompt('Enter parent ticket number or ID:');
+            var parentId = prompt('Enter parent ticket number:');
 
             if (!parentId) {
                 return; // User cancelled
             }
 
-            // Validate input - max 10 digits to prevent overflow
             parentId = parentId.trim();
-            if (!/^\d{1,10}$/.test(parentId)) {
-                alert('Please enter a valid ticket number (max 10 digits)');
+            if (!parentId || parentId.length > 20) {
+                alert('Please enter a valid ticket number');
                 return;
             }
 
@@ -120,7 +119,7 @@
          * Link current ticket to parent via AJAX
          *
          * @param {number} childId Current ticket ID (becomes child)
-         * @param {number} parentId Parent ticket ID
+         * @param {string} parentId Parent ticket number
          * @param {string} csrfToken CSRF token
          */
         linkToParent: function(childId, parentId, csrfToken) {

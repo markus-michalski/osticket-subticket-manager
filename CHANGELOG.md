@@ -11,16 +11,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Changed
-- Nothing yet
+- Both queue indicators (script and queue column) count only subtickets the agent sees in osTicket's ticket lists
+- The queue indicator request has the rate limit of the other actions
+- Subtickets created through the `create` action of `scp/ajax-subticket.php` store the IP address osTicket determined for the request
 
 ### Deprecated
 - Nothing yet
 
 ### Removed
-- Nothing yet
+- The `version` action of `scp/ajax-subticket.php`
 
 ### Fixed
-- Nothing yet
+- Parent tickets are found by numbers with leading zeros or letters (#20)
+- Browsers load the panel script again after an update
 
 ### Security
 - Nothing yet

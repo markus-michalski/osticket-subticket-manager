@@ -300,7 +300,9 @@ CSS;
      */
     public function getJavaScript(): string
     {
-        $jsUrl = $this->pluginUrl . '/js/subticket-panel.js';
+        // Browsers load the script again after an update
+        $modified = (int)@filemtime(dirname(__DIR__, 2) . '/js/subticket-panel.js');
+        $jsUrl = $this->pluginUrl . '/js/subticket-panel.js?v=' . $modified;
 
         return <<<JS
 <script>

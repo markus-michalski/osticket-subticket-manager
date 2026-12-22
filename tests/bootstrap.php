@@ -147,6 +147,10 @@ if (!class_exists('Ticket')) {
                 : null;
         }
 
+        public static function objects() {
+            return new MockTicketQuery();
+        }
+
         public function getDeptId() {
             return $this->data['dept_id'] ?? 1;
         }
@@ -184,6 +188,31 @@ if (!class_exists('Ticket')) {
 
         public function getParentId() {
             return $this->data['ticket_pid'] ?? null;
+        }
+    }
+}
+
+// Mock the ORM expressions used by queue-decoration.php
+if (!class_exists('SqlField')) {
+    class SqlField {
+        public $field;
+        public $level;
+
+        public function __construct($field, $level = 0) {
+            $this->field = $field;
+            $this->level = $level;
+        }
+    }
+}
+
+if (!class_exists('SqlAggregate')) {
+    class SqlAggregate {
+        public $args;
+
+        public static function COUNT($field, $distinct = false) {
+            $count = new self();
+            $count->args = array($field, $distinct);
+            return $count;
         }
     }
 }
@@ -241,6 +270,13 @@ if (!class_exists('Staff')) {
         public function isStaff() {
             global $__test_staff_permission;
             return $__test_staff_permission;
+        }
+
+        /**
+         * Stands for the Q object of osTicket, see MockTicketQuery
+         */
+        public function getTicketsVisibility($exclude_archived = false) {
+            return new MockTicketsVisibility($this->depts);
         }
 
         /**
@@ -355,15 +391,76 @@ if (!function_exists('db_input')) {
     /**
      * Mock db_input for escaping SQL values (osTicket function)
      *
-     * In real osTicket, this escapes values for SQL queries.
-     * In tests, we just cast to string since we're mocking the DB anyway.
+     * Same rule as osTicket: plain numbers are returned as they are,
+     * everything else is escaped and, unless $quote is false, quoted.
      *
      * @param mixed $value Value to escape
+     * @param bool $quote Add quotes
      * @return string Escaped value
      */
-    function db_input($value) {
-        // Simple mock: just convert to string and escape single quotes
-        return addslashes((string)$value);
+    function db_input($value, $quote = true) {
+        $value = (string)$value;
+        if (preg_match('/^(?:\d+\.\d+|[1-9]\d*)$/', $value)) {
+            return $value;
+        }
+
+        return $quote ? "'" . addslashes($value) . "'" : addslashes($value);
+    }
+}
+
+/**
+ * Mock for the visibility rule of an agent
+ */
+class MockTicketsVisibility {
+    public $depts;
+
+    public function __construct(array $depts) {
+        $this->depts = $depts;
+    }
+}
+
+/**
+ * Mock for Ticket::objects(), searches the tickets in $__test_tickets
+ */
+class MockTicketQuery implements IteratorAggregate {
+    public $filters = array();
+    public $aggregates = array();
+
+    public function filter($filter) {
+        $this->filters[] = $filter;
+        return $this;
+    }
+
+    public function distinct($field) {
+        return $this;
+    }
+
+    public function values_flat($field) {
+        return $this;
+    }
+
+    public function aggregate($aggregate) {
+        $this->aggregates = $aggregate;
+        return $this;
+    }
+
+    public function getIterator(): Traversable {
+        global $__test_tickets;
+
+        $rows = array();
+        foreach ($__test_tickets as $id => $ticket) {
+            foreach ($this->filters as $filter) {
+                $match = $filter instanceof MockTicketsVisibility
+                    ? in_array($ticket->getDeptId(), $filter->depts, true)
+                    : in_array($id, $filter['ticket_id__in'], true);
+                if (!$match) {
+                    continue 2;
+                }
+            }
+            $rows[] = array($id);
+        }
+
+        return new ArrayIterator($rows);
     }
 }
 

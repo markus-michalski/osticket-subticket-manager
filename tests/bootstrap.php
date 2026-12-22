@@ -128,10 +128,42 @@ if (!class_exists('Ticket')) {
             $this->data = $data;
         }
 
+        const PERM_LINK = 'ticket.link';
+        const PERM_CREATE = 'ticket.create';
+
+        /**
+         * Tickets registered in $__test_tickets win. For every other id
+         * $__test_ticket_access decides whether an accessible ticket exists.
+         */
         public static function lookup($id) {
-            // Return null (ticket not found) by default
-            // Tests can override by mocking database queries
-            return null;
+            global $__test_tickets, $__test_ticket_access;
+
+            if (isset($__test_tickets[$id])) {
+                return $__test_tickets[$id];
+            }
+
+            return $__test_ticket_access === true
+                ? new self(array('ticket_id' => $id, 'dept_id' => 1))
+                : null;
+        }
+
+        public function getDeptId() {
+            return $this->data['dept_id'] ?? 1;
+        }
+
+        public function getDept() {
+            return new Dept($this->data['dept_id'] ?? 1);
+        }
+
+        /**
+         * Same rule as osTicket: department access first, then the role
+         */
+        public function checkStaffPerm($staff, $perm = null) {
+            if (!$staff instanceof Staff || !$staff->canAccessDept($this->getDept())) {
+                return false;
+            }
+
+            return $perm === null || $staff->getRole($this->getDept())->hasPerm($perm);
         }
 
         public function getId() {
@@ -152,6 +184,85 @@ if (!class_exists('Ticket')) {
 
         public function getParentId() {
             return $this->data['ticket_pid'] ?? null;
+        }
+    }
+}
+
+// Mock Dept, Role and Staff with osTicket's method signatures
+if (!class_exists('Dept')) {
+    class Dept {
+        private $id;
+
+        public function __construct($id) {
+            $this->id = (int)$id;
+        }
+
+        public static function lookup($id) {
+            return (int)$id > 0 && (int)$id < 900 ? new self($id) : null;
+        }
+
+        public function getId() {
+            return $this->id;
+        }
+    }
+}
+
+if (!class_exists('Role')) {
+    class Role {
+        private $perms;
+
+        public function __construct(array $perms) {
+            $this->perms = $perms;
+        }
+
+        public function hasPerm($perm) {
+            return in_array($perm, $this->perms, true);
+        }
+    }
+}
+
+if (!class_exists('Staff')) {
+    class Staff {
+        private $depts;
+        private $perms;
+
+        public function __construct(
+            array $depts = array(1, 5),
+            array $perms = array('ticket.link', 'ticket.create')
+        ) {
+            $this->depts = $depts;
+            $this->perms = $perms;
+        }
+
+        public function getId() {
+            return 1;
+        }
+
+        public function isStaff() {
+            global $__test_staff_permission;
+            return $__test_staff_permission;
+        }
+
+        /**
+         * osTicket accepts a Dept object only; an id is always refused
+         */
+        public function canAccessDept($dept) {
+            return $dept instanceof Dept && in_array($dept->getId(), $this->depts, true);
+        }
+
+        /**
+         * $perms applies to every department, or is a map of
+         * department id => permissions. Like osTicket, departments without
+         * an own role allow creating tickets only.
+         */
+        public function getRole($dept = null) {
+            $byDept = is_array(reset($this->perms));
+            if (!$byDept) {
+                return new Role($this->perms);
+            }
+
+            $id = $dept instanceof Dept ? $dept->getId() : 0;
+            return new Role($this->perms[$id] ?? array('ticket.create'));
         }
     }
 }
@@ -287,6 +398,7 @@ $GLOBALS['__test_staff_permission'] = false;
 $GLOBALS['__test_signals'] = array();
 $GLOBALS['__test_is_staff_area'] = true; // Default: staff area
 $GLOBALS['__test_ticket_access'] = true; // Default: allow ticket access in tests
+$GLOBALS['__test_tickets'] = array(); // ticket id => Ticket, see Ticket::lookup()
 
 // Mock global osTicket objects for AJAX tests
 // These are used by SubticketController for CSRF and permission validation
@@ -300,12 +412,7 @@ $GLOBALS['ost'] = new class {
     }
 };
 
-$GLOBALS['thisstaff'] = new class {
-    public function isStaff() {
-        global $__test_staff_permission;
-        return $__test_staff_permission;
-    }
-};
+$GLOBALS['thisstaff'] = new Staff();
 
 /**
  * Reset test database query tracker and mock results

@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Changed
-- Nothing yet
+- Link, unlink and auto-link require the role permission `ticket.link`, creating subtickets also requires `ticket.create`
+- Administrators follow the same department rules as in osTicket itself
 
 ### Deprecated
 - Nothing yet
@@ -20,10 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
-- Nothing yet
+- Agents without administrator rights can link and unlink tickets again (#15)
+- Leaving the subticket form no longer links the next new ticket to the earlier parent
 
 ### Security
-- Nothing yet
+- Use osTicket's own access rules for all ticket relationships
 
 ## [2.0.3] - 2026-05-26
 

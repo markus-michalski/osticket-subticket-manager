@@ -16,6 +16,7 @@ src/Asset/AssetDeployer.php
 src/Config/ConfigCache.php
 src/Database/DatabaseService.php
 src/Hierarchy/HierarchyService.php
+src/Security/TicketAccessGuard.php
 src/Signal/TicketEventHandler.php
 src/UI/PanelRenderer.php
 

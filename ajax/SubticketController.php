@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use SubticketManager\Security\TicketAccessGuard;
+
 /**
  * Subticket AJAX Controller
  *
@@ -17,12 +19,16 @@ class SubticketController {
      */
     private SubticketPlugin $plugin;
 
+    private TicketAccessGuard $accessGuard;
+
     /**
      * Rate limiting configuration
      * Max requests per minute per user (DoS protection)
      */
     const RATE_LIMIT_REQUESTS = 100;
     const RATE_LIMIT_WINDOW = 60;  // seconds
+
+    private const ACCESS_DENIED = 'You do not have access to this ticket';
 
     /**
      * Constructor
@@ -31,6 +37,7 @@ class SubticketController {
      */
     public function __construct($plugin) {
         $this->plugin = $plugin;
+        $this->accessGuard = new TicketAccessGuard();
     }
 
     /**
@@ -125,8 +132,16 @@ class SubticketController {
             return $this->errorResponse('Invalid ticket ID');
         }
 
-        // Get children from plugin
-        $children = $this->plugin->getChildren($ticketId);
+        if (!$this->accessGuard->canView((int)$ticketId)) {
+            return $this->errorResponse(self::ACCESS_DENIED);
+        }
+
+        $children = array_values(array_filter(
+            $this->plugin->getChildren($ticketId),
+            function(array $child): bool {
+                return $this->accessGuard->canView($child['id']);
+            }
+        ));
 
         // Build response
         if (empty($children)) {
@@ -170,10 +185,9 @@ class SubticketController {
             return $securityCheck; // Return error response
         }
 
-        // 3. SECURITY: Validate staff has access to the ticket
-        $ticketAccess = $this->validateTicketAccess((int)$childId);
-        if ($ticketAccess !== true) {
-            return $ticketAccess;
+        // 3. Access to the child is enough, as in osTicket's own unlink
+        if (!$this->accessGuard->canLink((int)$childId)) {
+            return $this->errorResponse(self::ACCESS_DENIED);
         }
 
         // 4. Execute unlinkTicket operation
@@ -193,7 +207,7 @@ class SubticketController {
      * AJAX endpoint: POST /ajax.php/subticket/link
      *
      * @param int $childId Child ticket ID to link
-     * @param int $parentId Parent ticket ID
+     * @param string|int $parentId Parent ticket number, not the internal ID
      * @param string|null $csrfToken CSRF token for security validation
      * @return array JSON response with structure:
      *   {
@@ -229,20 +243,19 @@ class SubticketController {
             return $securityCheck; // Return error response
         }
 
-        // 4. SECURITY: Validate staff has access to child ticket (current ticket)
-        subticket_log('Checking access to child ticket', "childId=$childId");
-        $childAccess = $this->validateTicketAccess((int)$childId);
-        if ($childAccess !== true) {
-            subticket_log('Access denied to child ticket', "childId=$childId");
-            return $childAccess;
+        // 4. Validate access to both tickets. Unknown parent numbers get the
+        // same answer as parents without access.
+        if (!$this->accessGuard->canLink((int)$childId)) {
+            return $this->errorResponse(self::ACCESS_DENIED);
         }
 
-        // 5. Execute linkTicket operation (by number - user-friendly)
-        // User provides ticket NUMBER (visible), not internal ID
-        // Plugin handles: number-to-ID conversion, self-linking check,
-        // ticket existence, circular dependency
-        subticket_log('Calling linkTicketByNumber', "childId=$childId, parentNumber=$parentId");
-        $result = $this->plugin->linkTicketByNumber($childId, $parentId);
+        $resolvedParentId = $this->plugin->getTicketIdByNumber($parentId);
+        if ($resolvedParentId === null || !$this->accessGuard->canLink($resolvedParentId)) {
+            return $this->errorResponse('Parent ticket not found or not accessible');
+        }
+
+        // 5. Link the tickets (checks existence, self-link and loops)
+        $result = $this->plugin->linkTicket($childId, $resolvedParentId);
 
         // 6. Return response based on result
         if ($result) {
@@ -309,10 +322,13 @@ class SubticketController {
             return $securityCheck; // Return error response
         }
 
-        // 6. SECURITY: Validate staff has access to parent ticket
-        $parentAccess = $this->validateTicketAccess((int)$parentId);
-        if ($parentAccess !== true) {
-            return $parentAccess;
+        // 6. Validate access to the parent and to the target department
+        if (!$this->accessGuard->canLink((int)$parentId)) {
+            return $this->errorResponse(self::ACCESS_DENIED);
+        }
+
+        if (!$this->accessGuard->canCreateIn((int)$deptId) || !$this->accessGuard->canLinkIn((int)$deptId)) {
+            return $this->errorResponse('You cannot create subtickets in this department');
         }
 
         // 7. Create ticket via TicketAPI
@@ -383,62 +399,6 @@ class SubticketController {
         }
 
         // All security checks passed
-        return true;
-    }
-
-    /**
-     * Validate staff has access to a specific ticket
-     *
-     * SECURITY: Prevents horizontal privilege escalation by ensuring
-     * staff can only operate on tickets in their accessible departments.
-     *
-     * @param int $ticketId Ticket ID to check
-     * @return true|array Returns true if access granted, error response otherwise
-     * @since 1.0.3
-     */
-    private function validateTicketAccess(int $ticketId) {
-        global $thisstaff, $__test_ticket_access;
-
-        subticket_log('validateTicketAccess called', "ticketId=$ticketId");
-
-        // In test environment, use mocked result
-        if (isset($__test_ticket_access)) {
-            return $__test_ticket_access === true ? true : $this->errorResponse('Access denied to this ticket');
-        }
-
-        // Get ticket
-        if (!class_exists('Ticket')) {
-            // In test environment without Ticket class
-            subticket_log('Ticket class not found, allowing access');
-            return true;
-        }
-
-        $ticket = \Ticket::lookup($ticketId);
-        if (!$ticket) {
-            subticket_log('Ticket not found', "ticketId=$ticketId");
-            return $this->errorResponse('Ticket not found');
-        }
-
-        subticket_log('Ticket found', "ticketId=$ticketId, number=" . $ticket->getNumber() . ", deptId=" . $ticket->getDeptId());
-
-        // Check department access
-        if (!$thisstaff || !method_exists($thisstaff, 'canAccessDept')) {
-            // Fallback for test environment
-            subticket_log('canAccessDept not available, allowing access');
-            return true;
-        }
-
-        $deptId = $ticket->getDeptId();
-        $isAdmin = method_exists($thisstaff, 'isAdmin') && $thisstaff->isAdmin();
-        $hasAccess = $isAdmin || $thisstaff->canAccessDept($deptId);
-        subticket_log('Department access check', "staffId=" . $thisstaff->getId() . ", deptId=$deptId, isAdmin=" . ($isAdmin ? 'true' : 'false') . ", hasAccess=" . ($hasAccess ? 'true' : 'false'));
-
-        if (!$hasAccess) {
-            subticket_log('SECURITY: Staff ' . $thisstaff->getId() . ' denied access to ticket ' . $ticketId . ' (dept ' . $deptId . ')');
-            return $this->errorResponse('You do not have access to this ticket');
-        }
-
-        subticket_log('Access granted', "ticketId=$ticketId");
         return true;
     }
 

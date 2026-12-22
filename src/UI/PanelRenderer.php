@@ -27,7 +27,7 @@ final class PanelRenderer
      * Render the complete subticket panel
      *
      * @param int $ticketId Current ticket ID
-     * @param array|null $parent Parent ticket data
+     * @param array|null $parent Parent ticket data, or ['restricted' => true] without access
      * @param array<int, array> $children Array of child tickets
      * @param string $csrfToken CSRF token for AJAX
      * @return string Complete HTML output
@@ -88,7 +88,10 @@ HTML;
         $html = '<div class="subticket-section parent-section">';
         $html .= '<h3>Parent Ticket</h3>';
 
-        if ($parent) {
+        if (!empty($parent['restricted'])) {
+            $html .= '<p class="no-data">You do not have access to the parent ticket</p>';
+            $html .= '<button type="button" data-action="unlink-parent" data-ticket-id="' . $ticketId . '" class="button subticket-action">Unlink from Parent</button>';
+        } elseif ($parent) {
             $parentId = (int)$parent['ticket_id'];
             $number = htmlspecialchars($parent['number']);
             $subject = htmlspecialchars($parent['subject'] ?? '');

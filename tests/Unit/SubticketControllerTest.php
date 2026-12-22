@@ -45,6 +45,7 @@ class SubticketControllerTest extends TestCase
 
         // Create controller instance (GREEN phase - now works!)
         $this->controller = new \SubticketController($this->plugin);
+        $this->mockStaffPermissions(true);
 
         // Setup test ticket data
         $this->testTickets = array(
@@ -622,6 +623,7 @@ class SubticketControllerTest extends TestCase
         // Mock FAILED link operation: Child ticket doesn't exist
         // Plugin's linkTicket() checks existence with SELECT queries
         $this->mockMultipleDbQueries(array(
+            array(array('ticket_id' => 1)), // Parent number -> ID conversion
             array(), // Child doesn't exist (empty result)
             array(array('ticket_id' => 1)) // Parent exists (not reached if child check fails first)
         ));

@@ -78,27 +78,6 @@ final class TicketAccessGuard
     }
 
     /**
-     * Check if the agent may create tickets in a department
-     */
-    public function canCreateIn(int $deptId): bool
-    {
-        global $thisstaff;
-
-        if (!$this->isStaffRequest()) {
-            return false;
-        }
-
-        $dept = \Dept::lookup($deptId);
-        if (!$dept || !$thisstaff->canAccessDept($dept)) {
-            return false;
-        }
-
-        $role = $thisstaff->getRole($dept);
-
-        return $role && $role->hasPerm(\Ticket::PERM_CREATE);
-    }
-
-    /**
      * Check if the agent's role in a department allows linking
      *
      * For tickets that are still being created: checkStaffPerm() needs the

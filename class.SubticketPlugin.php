@@ -92,6 +92,23 @@ class SubticketPlugin extends Plugin
     }
 
     /**
+     * Form values for the instance created by enable()
+     *
+     * osTicket saves the instance through the configuration form and does
+     * not fill in defaults there: a missing checkbox is stored as off.
+     *
+     * @return array<string, mixed>
+     */
+    public static function getDefaultInstanceVars(string $name): array
+    {
+        return [
+            'name' => $name,
+            'isactive' => 1,
+            'notes' => 'Auto-created singleton instance',
+        ] + SubticketPluginConfig::getLimitDefaults();
+    }
+
+    /**
      * Enable plugin and auto-create instance if singleton
      *
      * @param array<string> $errors
@@ -105,11 +122,7 @@ class SubticketPlugin extends Plugin
         // Auto-create instance for singleton plugin
         if ($this->isSingleton() && $this->getNumInstances() === 0) {
             subticket_log('Creating singleton instance...');
-            $vars = [
-                'name' => $this->getName(),
-                'isactive' => 1,
-                'notes' => 'Auto-created singleton instance',
-            ];
+            $vars = self::getDefaultInstanceVars($this->getName());
 
             if (!$this->addInstance($vars, $errors)) {
                 subticket_log('addInstance FAILED. Errors: ' . json_encode($errors));
@@ -188,18 +201,41 @@ class SubticketPlugin extends Plugin
     private function populateConfigCache(): void
     {
         $config = $this->getConfig();
+        $this->replaceUnsetLimits($config);
 
-        ConfigCache::getInstance()->populate([
-            'auto_close_parent' => $config->get('auto_close_parent') ?? true,
-            'cascade_hold' => $config->get('cascade_hold') ?? true,
-            'cascade_assignment' => $config->get('cascade_assignment') ?? false,
-            'show_children_in_queue' => $config->get('show_children_in_queue') ?? false,
-            'require_parent_open' => $config->get('require_parent_open') ?? true,
-            'allow_nested_subtickets' => $config->get('allow_nested_subtickets') ?? true,
-            'notify_on_auto_close' => $config->get('notify_on_auto_close') ?? true,
-            'max_depth' => (int)($config->get('max_depth') ?? 3),
-            'max_children' => (int)($config->get('max_children') ?? 50),
-        ]);
+        $values = [
+            'require_parent_open' => (bool)($config->get('require_parent_open') ?? true),
+            'allow_nested_subtickets' => (bool)($config->get('allow_nested_subtickets') ?? true),
+        ];
+
+        // Earlier versions saved numbers without checking the range
+        foreach (SubticketPluginConfig::getLimits() as $key => [$min, $max, $default]) {
+            $value = (int)$config->get($key);
+            $values[$key] = $value >= $min && $value <= $max ? $value : $default;
+        }
+
+        ConfigCache::getInstance()->populate($values);
+    }
+
+    /**
+     * Store the defaults if nobody has set the limits yet
+     *
+     * Up to 2.1.1 enable() created the instance without values. osTicket then
+     * stored empty numbers and every checkbox as off, which had no effect at
+     * that time but would forbid nested subtickets now. An empty depth marks
+     * such an instance, it cannot be saved any more.
+     *
+     * @param SubticketPluginConfig $config
+     */
+    private function replaceUnsetLimits($config): void
+    {
+        if ($config->get('max_depth') !== '') {
+            return;
+        }
+
+        foreach (SubticketPluginConfig::getLimitDefaults() as $key => $value) {
+            $config->set($key, $value);
+        }
     }
 
     /**
@@ -442,6 +478,21 @@ class SubticketPlugin extends Plugin
     {
         $this->ensureServicesInitialized();
         return $this->hierarchyService->linkTicket((int)$childId, (int)$parentId);
+    }
+
+    /**
+     * Check the configured limits for a link made by an agent
+     *
+     * linkTicket() does not apply them, other plugins may link freely.
+     *
+     * @param int $childId
+     * @param int $parentId
+     * @return string|null Reason for the agent, null if the link is allowed
+     */
+    public function getLimitViolation($childId, $parentId): ?string
+    {
+        $this->ensureServicesInitialized();
+        return $this->hierarchyService->getLimitViolation((int)$childId, (int)$parentId);
     }
 
     /**

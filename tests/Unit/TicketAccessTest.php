@@ -28,6 +28,7 @@ class TicketAccessTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        \SubticketManager\Config\ConfigCache::resetInstance();
         reset_test_db_queries();
         $this->server = $_SERVER;
 
@@ -235,7 +236,8 @@ class TicketAccessTest extends TestCase
 
     public function testAgentLinksTicketsOfOwnDepartment(): void
     {
-        $this->mockQueries([[['ticket_id' => 1]], [['ticket_id' => 2]], [['ticket_id' => 1]], [], true]);
+        $limits = [[['state' => 'open']], [], [], []];
+        $this->mockQueries(array_merge([[['ticket_id' => 1]]], $limits, [[['ticket_id' => 2]], [['ticket_id' => 1]], [], true]));
         $response = $this->controller->linkExistingTicket(2, '100001', 'token');
 
         $this->assertTrue($response['success'], $response['message']);
@@ -460,7 +462,8 @@ class TicketAccessTest extends TestCase
     public function testNewTicketIsLinkedToAccessibleParent(): void
     {
         $_SESSION['subticket_parent'] = 1;
-        $this->mockQueries([[['ticket_id' => 2]], [['ticket_id' => 1]], [], true]);
+        $limits = [[['state' => 'open']], [], [], []];
+        $this->mockQueries(array_merge($limits, [[['ticket_id' => 2]], [['ticket_id' => 1]], [], true]));
         $this->plugin->onTicketCreated($GLOBALS['__test_tickets'][2]);
 
         $this->assertSame(1, $this->updateCount());

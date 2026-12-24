@@ -115,13 +115,17 @@ Or from the parent ticket:
 
 ## Configuration
 
-The plugin requires no configuration - it works out of the box using osTicket's native parent/child infrastructure.
+The defaults work out of the box. To change them, open the plugin under **Admin Panel → Manage → Plugins** and select its instance:
 
-All features are automatically enabled:
-- Visual indicators in queue lists
-- Parent badge in ticket view
-- Link/unlink functionality
-- Create subticket workflow
+| Option | Default | Effect |
+|---|---|---|
+| Maximum Hierarchy Depth | 3 | Number of levels below the topmost ticket (1-10). Children the linked ticket brings along count as well. |
+| Maximum Children per Parent | 50 | Number of subtickets a ticket can have (1-1000) |
+| Require Parent Ticket to be Open | on | A parent ticket that is not open gets no new subtickets |
+| Allow Nested Subtickets | on | When off, a subticket cannot have subtickets of its own |
+| Remove Data on Uninstall | off | Deletes the plugin's tables, column and indexes on uninstall |
+
+The limits apply when an agent links or creates a subticket. Existing links stay as they are, and links made by other plugins are not limited.
 
 ## Troubleshooting
 
@@ -152,7 +156,8 @@ All features are automatically enabled:
 
 **Check:**
 - You have permission to create tickets
-- Parent ticket is not closed (cannot create subtickets for closed tickets)
+- The parent ticket is open, unless **Require Parent Ticket to be Open** is off
+- The parent ticket has not reached the configured limits
 - Check Apache error log for PHP errors
 
 ### Problem: Badge appears multiple times

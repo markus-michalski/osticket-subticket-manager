@@ -17,6 +17,7 @@ class TicketNumberTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        \SubticketManager\Config\ConfigCache::resetInstance();
         reset_test_db_queries();
         $_SESSION = [];
         $GLOBALS['__test_csrf_token'] = 'token';
@@ -38,7 +39,9 @@ class TicketNumberTest extends TestCase
     public function testTicketIsLinkedByNumber(string $number, string $literal): void
     {
         $GLOBALS['__test_mock_results'] = [
-            [['ticket_id' => 1]], [['ticket_id' => 2]], [['ticket_id' => 1]], [], true,
+            [['ticket_id' => 1]],
+            [['state' => 'open']], [], [], [], // Limits
+            [['ticket_id' => 2]], [['ticket_id' => 1]], [], true,
         ];
         $controller = new \SubticketController(new \TestableSubticketPlugin());
         $response = $controller->linkExistingTicket('2', $number, 'token');

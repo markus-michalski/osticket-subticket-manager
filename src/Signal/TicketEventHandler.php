@@ -118,6 +118,18 @@ final class TicketEventHandler
         }
 
         $childId = (int)$object->getId();
+
+        $violation = $this->hierarchyService->getLimitViolation($childId, $parentId);
+        if ($violation !== null) {
+            $this->log('Auto-link refused', $violation);
+
+            // The ticket exists already, tell the agent why it has no parent
+            if (class_exists('Messages')) {
+                \Messages::warning('The ticket was not linked as a subticket. ' . $violation . '.');
+            }
+            return;
+        }
+
         $linked = $this->hierarchyService->linkTicket($childId, $parentId);
 
         $this->log($linked ? 'Auto-link successful' : 'Auto-link failed', "Child: $childId, Parent: $parentId");

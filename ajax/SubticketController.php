@@ -253,10 +253,16 @@ class SubticketController {
             return $this->errorResponse('Parent ticket not found or not accessible');
         }
 
-        // 5. Link the tickets (checks existence, self-link and loops)
+        // 5. Check the configured limits
+        $violation = $this->plugin->getLimitViolation($childId, $resolvedParentId);
+        if ($violation !== null) {
+            return $this->errorResponse($violation);
+        }
+
+        // 6. Link the tickets (checks existence, self-link and loops)
         $result = $this->plugin->linkTicket($childId, $resolvedParentId);
 
-        // 6. Return response based on result
+        // 7. Return response based on result
         if ($result) {
             subticket_log('Link successful');
             return $this->successResponse('Tickets successfully linked');

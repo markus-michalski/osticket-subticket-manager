@@ -13,7 +13,7 @@
  *
  * @package SubticketManager
  * @author  Claude Code
- * @license GPL-2.0
+ * @license GPL-2.0-or-later
  */
 
 define('AJAX_REQUEST', 1);

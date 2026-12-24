@@ -27,9 +27,9 @@ final class DatabaseService
         $sql = [];
 
         // Create hierarchy metadata table
-        if (!$this->tableExists('ost_ticket_hierarchy_metadata')) {
-            $this->log('Creating table', 'ost_ticket_hierarchy_metadata');
-            $sql[] = "CREATE TABLE IF NOT EXISTS `ost_ticket_hierarchy_metadata` (
+        if (!$this->tableExists(Table::name('ticket_hierarchy_metadata'))) {
+            $this->log('Creating table', Table::name('ticket_hierarchy_metadata'));
+            $sql[] = "CREATE TABLE IF NOT EXISTS `" . Table::name('ticket_hierarchy_metadata') . "` (
                 `ticket_id` int(11) unsigned PRIMARY KEY,
                 `auto_close_enabled` tinyint(1) DEFAULT 1,
                 `inherit_settings` text,
@@ -41,9 +41,9 @@ final class DatabaseService
         }
 
         // Create progress table
-        if (!$this->tableExists('ost_ticket_progress')) {
-            $this->log('Creating table', 'ost_ticket_progress');
-            $sql[] = "CREATE TABLE IF NOT EXISTS `ost_ticket_progress` (
+        if (!$this->tableExists(Table::name('ticket_progress'))) {
+            $this->log('Creating table', Table::name('ticket_progress'));
+            $sql[] = "CREATE TABLE IF NOT EXISTS `" . Table::name('ticket_progress') . "` (
                 `parent_id` int(11) unsigned PRIMARY KEY,
                 `total_children` int(11) DEFAULT 0,
                 `completed_children` int(11) DEFAULT 0,
@@ -54,20 +54,20 @@ final class DatabaseService
         }
 
         // Add version column to ost_ticket
-        if (!$this->columnExists('ost_ticket', 'version')) {
-            $this->log('Adding column', 'version to ost_ticket');
-            $sql[] = "ALTER TABLE `ost_ticket` ADD COLUMN `version` int(11) DEFAULT 0";
+        if (!$this->columnExists(Table::name('ticket'), 'version')) {
+            $this->log('Adding column', 'version to ' . Table::name('ticket'));
+            $sql[] = "ALTER TABLE `" . Table::name('ticket') . "` ADD COLUMN `version` int(11) DEFAULT 0";
         }
 
         // Add indexes
-        if (!$this->indexExists('ost_ticket', 'idx_ticket_pid')) {
+        if (!$this->indexExists(Table::name('ticket'), 'idx_ticket_pid')) {
             $this->log('Creating index', 'idx_ticket_pid');
-            $sql[] = "CREATE INDEX idx_ticket_pid ON `ost_ticket`(`ticket_pid`)";
+            $sql[] = "CREATE INDEX idx_ticket_pid ON `" . Table::name('ticket') . "`(`ticket_pid`)";
         }
 
-        if (!$this->indexExists('ost_ticket', 'idx_ticket_hierarchy')) {
+        if (!$this->indexExists(Table::name('ticket'), 'idx_ticket_hierarchy')) {
             $this->log('Creating index', 'idx_ticket_hierarchy');
-            $sql[] = "CREATE INDEX idx_ticket_hierarchy ON `ost_ticket`(`ticket_id`, `ticket_pid`, `status_id`)";
+            $sql[] = "CREATE INDEX idx_ticket_hierarchy ON `" . Table::name('ticket') . "`(`ticket_id`, `ticket_pid`, `status_id`)";
         }
 
         // Execute SQL statements
@@ -92,17 +92,17 @@ final class DatabaseService
      */
     public function removeAll(): void
     {
-        db_query("DROP TABLE IF EXISTS `ost_ticket_progress`");
-        db_query("DROP TABLE IF EXISTS `ost_ticket_hierarchy_metadata`");
+        db_query("DROP TABLE IF EXISTS `" . Table::name('ticket_progress') . "`");
+        db_query("DROP TABLE IF EXISTS `" . Table::name('ticket_hierarchy_metadata') . "`");
 
         // MySQL has no IF EXISTS for columns and indexes, only MariaDB does
-        if ($this->columnExists('ost_ticket', 'version')) {
-            db_query("ALTER TABLE `ost_ticket` DROP COLUMN `version`");
+        if ($this->columnExists(Table::name('ticket'), 'version')) {
+            db_query("ALTER TABLE `" . Table::name('ticket') . "` DROP COLUMN `version`");
         }
 
         foreach (['idx_ticket_pid', 'idx_ticket_hierarchy'] as $index) {
-            if ($this->indexExists('ost_ticket', $index)) {
-                db_query("DROP INDEX `$index` ON `ost_ticket`");
+            if ($this->indexExists(Table::name('ticket'), $index)) {
+                db_query("DROP INDEX `$index` ON `" . Table::name('ticket') . "`");
             }
         }
     }
@@ -174,8 +174,8 @@ final class DatabaseService
     private function runMigrations(): void
     {
         // Migrate ticket_id column to unsigned if needed
-        $this->migrateColumnToUnsigned('ost_ticket_hierarchy_metadata', 'ticket_id');
-        $this->migrateColumnToUnsigned('ost_ticket_progress', 'parent_id');
+        $this->migrateColumnToUnsigned(Table::name('ticket_hierarchy_metadata'), 'ticket_id');
+        $this->migrateColumnToUnsigned(Table::name('ticket_progress'), 'parent_id');
     }
 
     /**
@@ -205,18 +205,18 @@ final class DatabaseService
     private function addForeignKeyConstraints(): void
     {
         $this->addForeignKey(
-            'ost_ticket_hierarchy_metadata',
+            Table::name('ticket_hierarchy_metadata'),
             'fk_hierarchy_ticket',
             'ticket_id',
-            'ost_ticket',
+            Table::name('ticket'),
             'ticket_id'
         );
 
         $this->addForeignKey(
-            'ost_ticket_progress',
+            Table::name('ticket_progress'),
             'fk_progress_ticket',
             'parent_id',
-            'ost_ticket',
+            Table::name('ticket'),
             'ticket_id'
         );
     }
@@ -238,7 +238,8 @@ final class DatabaseService
         // Check if FK already exists
         $fkCheck = db_query("SELECT CONSTRAINT_NAME
             FROM information_schema.TABLE_CONSTRAINTS
-            WHERE TABLE_NAME = '$tableName'
+            WHERE TABLE_SCHEMA = DATABASE()
+            AND TABLE_NAME = '$tableName'
             AND CONSTRAINT_TYPE = 'FOREIGN KEY'");
 
         if (db_num_rows($fkCheck) > 0) {

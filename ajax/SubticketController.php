@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use SubticketManager\Database\Table;
 use SubticketManager\Security\TicketAccessGuard;
 
 /**
@@ -414,7 +415,7 @@ class SubticketController {
         $data = array_fill_keys($ids, ['is_parent' => false, 'child_count' => 0]);
 
         $idsList = implode(',', $ids);
-        $result = db_query("SELECT ticket_id, ticket_pid FROM ost_ticket WHERE ticket_pid IN ($idsList)");
+        $result = db_query("SELECT ticket_id, ticket_pid FROM " . Table::name('ticket') . " WHERE ticket_pid IN ($idsList)");
 
         if (!$result) {
             return $this->errorResponse('Database query failed');

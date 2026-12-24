@@ -63,6 +63,7 @@ if (file_exists(__DIR__ . '/vendor/autoload.php')) {
 use SubticketManager\Asset\AssetDeployer;
 use SubticketManager\Config\ConfigCache;
 use SubticketManager\Database\DatabaseService;
+use SubticketManager\Database\Table;
 use SubticketManager\Hierarchy\HierarchyService;
 use SubticketManager\Signal\TicketEventHandler;
 use SubticketManager\UI\PanelRenderer;
@@ -624,7 +625,7 @@ class SubticketPlugin extends Plugin
             return false;
         }
 
-        $result = db_query("SHOW COLUMNS FROM `ost_ticket` LIKE 'ticket_pid'");
+        $result = db_query("SHOW COLUMNS FROM `" . Table::name('ticket') . "` LIKE 'ticket_pid'");
         if (db_num_rows($result) == 0) {
             subticket_log('Required column ticket_pid not found');
             return false;

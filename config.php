@@ -62,7 +62,7 @@ class SubticketPluginConfig extends PluginConfig
                 'id' => 'remove_data_on_uninstall',
                 'label' => 'Remove Data on Uninstall',
                 'configuration' => [
-                    'desc' => 'Delete all subticket metadata when plugin is uninstalled (WARNING: This cannot be undone!)'
+                    'desc' => 'Delete the tables, column and indexes of the plugin when the plugin or its instance is deleted. Links between tickets stay. (WARNING: This cannot be undone!)'
                 ],
                 'default' => false
             ])
@@ -153,5 +153,33 @@ class SubticketPluginConfig extends PluginConfig
         }
 
         return empty($errors);
+    }
+
+    /**
+     * Delete the options, and clean up once the instance is deleted
+     *
+     * osTicket calls this when the plugin or its instance is deleted. It never
+     * calls SubticketPlugin::uninstall(), only the method of its own class.
+     * The option can only be read here, but until the instance is gone, any
+     * other request would start the plugin and set everything up again.
+     *
+     * @return bool
+     */
+    function purge()
+    {
+        $instance = $this->getInstance();
+        $plugin = $instance ? $instance->getPlugin() : null;
+
+        if ($plugin instanceof SubticketPlugin) {
+            $removeData = (bool)$this->get('remove_data_on_uninstall');
+
+            Signal::connect('model.deleted', function ($deleted) use ($instance, $plugin, $removeData): void {
+                if ($deleted === $instance) {
+                    $plugin->cleanUp($removeData);
+                }
+            }, 'PluginInstance');
+        }
+
+        return parent::purge();
     }
 }

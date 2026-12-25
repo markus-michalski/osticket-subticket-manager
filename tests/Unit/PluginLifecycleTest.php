@@ -49,9 +49,12 @@ class PluginLifecycleTest extends TestCase
         return array_values(array_diff(scandir("$this->osTicketDir/$dir"), ['.', '..']));
     }
 
-    private function runPlugin(string $action): string
+    private function runPlugin(string ...$arguments): string
     {
-        $command = [PHP_BINARY, dirname(__DIR__) . '/fixtures/plugin-lifecycle.php', $this->osTicketDir, $action];
+        $command = array_merge(
+            [PHP_BINARY, dirname(__DIR__) . '/fixtures/plugin-lifecycle.php', $this->osTicketDir],
+            $arguments
+        );
 
         return (string)shell_exec(implode(' ', array_map('escapeshellarg', $command)));
     }
@@ -72,14 +75,59 @@ class PluginLifecycleTest extends TestCase
         $this->assertStringContainsString("'/support/scp/subticket-panel.js?v=$modified'", $output);
     }
 
-    public function testUninstallRemovesTheDeployedFiles(): void
+    /**
+     * Delete the plugin instance, as osTicket does when the plugin is deleted
+     *
+     * @return array{events: array<int, string>, queries: array<int, array<string, mixed>>}
+     */
+    private function deleteInstance(bool $removeData, int $instancesLeft = 0): array
     {
         foreach (['ajax-subticket.php', 'subticket-panel.js', 'subticket-queue-indicator.js', 'tickets.php'] as $file) {
             touch($this->osTicketDir . '/scp/' . $file);
         }
 
-        $output = $this->runPlugin('uninstall');
+        $output = $this->runPlugin('delete', (string)(int)$removeData, (string)$instancesLeft);
+        $result = json_decode($output, true);
+        $this->assertIsArray($result, $output);
 
-        $this->assertSame(['tickets.php'], $this->filesIn('scp'), $output);
+        return $result;
+    }
+
+    public function testDeletingThePluginRemovesTheFilesAndKeepsTheData(): void
+    {
+        $result = $this->deleteInstance(false);
+
+        $this->assertSame(['tickets.php'], $this->filesIn('scp'));
+        $this->assertSame([], $result['queries']);
+        $this->assertSame(['options deleted', 'instance deleted'], $result['events']);
+    }
+
+    public function testDeletingThePluginRemovesTheDataIfTheOptionIsOn(): void
+    {
+        $result = $this->deleteInstance(true);
+
+        $this->assertSame(['tickets.php'], $this->filesIn('scp'));
+        $queries = implode("\n", array_column($result['queries'], 'query'));
+        $this->assertStringContainsString('DROP TABLE IF EXISTS `ost_ticket_progress`', $queries);
+        $this->assertStringContainsString('DROP TABLE IF EXISTS `ost_ticket_hierarchy_metadata`', $queries);
+
+        // osTicket may still know the columns of its ticket table from before
+        $this->assertSame('model cache flushed', end($result['events']));
+    }
+
+    public function testAnotherInstanceKeepsTheFilesAndTheData(): void
+    {
+        $result = $this->deleteInstance(true, 1);
+
+        $this->assertContains('subticket-panel.js', $this->filesIn('scp'));
+        $this->assertSame([], $result['queries']);
+    }
+
+    /**
+     * osTicket starts the plugin only if it and its instance are enabled
+     */
+    public function testThePluginRunsOnceOsTicketHasStartedIt(): void
+    {
+        $this->assertSame('[false,true]', $this->runPlugin('is-running'));
     }
 }

@@ -146,6 +146,23 @@ class AjaxEndpointTest extends TestCase
         }
     }
 
+    public function testEveryActionIsRefusedWhileThePluginIsDisabled(): void
+    {
+        $url = $this->serve('subticket-manager');
+
+        foreach (['children&tid=1', 'link', 'unlink', 'batch_parent_status&ticket_ids=1', ''] as $action) {
+            $response = $this->request("$url?disabled=1&action=$action");
+
+            $this->assertSame(403, $response['status'], $action);
+            $this->assertSame('application/json; charset=UTF-8', $response['type'], $action);
+            $this->assertSame(
+                ['success' => false, 'message' => 'Subticket Manager is disabled', 'data' => []],
+                json_decode($response['body'], true),
+                $action
+            );
+        }
+    }
+
     /**
      * @return array{status: int, type: string|null, body: string}
      */

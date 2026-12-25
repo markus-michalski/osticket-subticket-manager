@@ -67,12 +67,65 @@ class Signal {
 
 // Mock PluginInstance class
 class PluginInstance {
+    public function getPlugin() {
+        return $GLOBALS['__test_plugin'];
+    }
+
+    /**
+     * Instances left in the database, their number is $__test_instances
+     */
+    public static function objects() {
+        return new MockInstanceQuery();
+    }
+
+    public function delete() {
+        global $__test_signals;
+
+        $GLOBALS['__test_plugin_config']->purge();
+        $GLOBALS['__test_events'][] = 'instance deleted';
+        if (isset($__test_signals['model.deleted'])) {
+            $__test_signals['model.deleted']($this);
+        }
+    }
+}
+
+class MockInstanceQuery {
+    public function filter($criteria) {
+        return $this;
+    }
+
+    public function count() {
+        return $GLOBALS['__test_instances'] ?? 0;
+    }
+}
+
+// Mock of the cache for the columns of osTicket's tables
+class ModelMeta {
+    public static function flushModelCache() {
+        $GLOBALS['__test_events'][] = 'model cache flushed';
+    }
 }
 
 // Mock PluginConfig base class
 class PluginConfig {
+    private $instance;
+
     public function get($key, $default = null) {
-        return $default;
+        return $GLOBALS['__test_config'][$key] ?? $default;
+    }
+
+    public function getInstance() {
+        return $this->instance;
+    }
+
+    public function setInstance(?PluginInstance $i = null) {
+        $this->instance = $i;
+    }
+
+    public function purge() {
+        $GLOBALS['__test_events'][] = 'options deleted';
+
+        return true;
     }
 
     public function getOptions() {

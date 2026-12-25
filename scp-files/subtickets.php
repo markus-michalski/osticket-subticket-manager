@@ -22,6 +22,12 @@ if (!$thisstaff || !$thisstaff->isStaff()) {
     exit;
 }
 
+// osTicket loads the class of a disabled plugin, but does not start it
+if (!class_exists('SubticketPlugin', false) || !SubticketPlugin::isRunning()) {
+    Http::response(403, 'Subticket Manager is disabled');
+    exit;
+}
+
 // Page title
 $nav->setTabActive('tickets');
 $ost->addExtraHeader('<style>

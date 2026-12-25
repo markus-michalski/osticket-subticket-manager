@@ -163,7 +163,7 @@ final class AssetDeployer
     /**
      * Remove all deployed files
      *
-     * Called during plugin uninstall
+     * Called when the plugin is deleted
      *
      * @return bool True if all files removed
      */

@@ -83,6 +83,7 @@ class SubticketPlugin extends Plugin
     private TicketEventHandler $eventHandler;
     private PanelRenderer $panelRenderer;
     private bool $queueIndicatorAdded = false;
+    private static bool $running = false;
 
     /**
      * Only one instance of this plugin makes sense
@@ -150,6 +151,7 @@ class SubticketPlugin extends Plugin
     public function bootstrap(): void
     {
         subticket_log('Bootstrap started');
+        self::$running = true;
 
         $this->initializeServices();
         $this->populateConfigCache();
@@ -173,6 +175,17 @@ class SubticketPlugin extends Plugin
         $this->loadQueueIndicatorScript();
 
         subticket_log('Bootstrap completed');
+    }
+
+    /**
+     * Check if osTicket has started the plugin in this request
+     *
+     * It does so only if both the plugin and its instance are enabled. The
+     * files in scp/ can be requested in any case and have to check it.
+     */
+    public static function isRunning(): bool
+    {
+        return self::$running;
     }
 
     /**
@@ -549,25 +562,26 @@ class SubticketPlugin extends Plugin
     // =========================================================================
 
     /**
-     * Plugin uninstall
+     * Remove what the plugin has set up, after its instance was deleted
      *
-     * @param array<string> $errors
-     * @return bool
+     * Another instance still needs the files and the data.
+     *
+     * @param bool $removeData Value of the option "Remove Data on Uninstall"
      */
-    public function uninstall(&$errors): bool
+    public function cleanUp(bool $removeData): void
     {
-        $this->ensureServicesInitialized();
-
-        // Remove deployed files
-        $this->assetDeployer->removeAll();
-
-        // Optionally clean up database
-        $config = $this->getConfig();
-        if ($config->get('remove_data_on_uninstall')) {
-            $this->databaseService->removeAll();
+        if (PluginInstance::objects()->filter(['plugin_id' => $this->getId()])->count() > 0) {
+            return;
         }
 
-        return parent::uninstall($errors);
+        $this->ensureServicesInitialized();
+        $this->assetDeployer->removeAll();
+
+        if ($removeData) {
+            $this->databaseService->removeAll();
+            // osTicket caches the columns of its ticket table
+            ModelMeta::flushModelCache();
+        }
     }
 
     /**

@@ -19,6 +19,7 @@
             <file>PluginFilesSmokeTest.php</file>
             <file>LinkingSmokeTest.php</file>
             <file>SubticketFormSmokeTest.php</file>
+            <file>SettingsSmokeTest.php</file>
             <file>BrowserSmokeTest.php</file>
             <file>PluginRemovalSmokeTest.php</file>
         </testsuite>

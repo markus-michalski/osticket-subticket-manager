@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace SubticketManager\Tests\Smoke;
 
 /**
- * The files the plugin copies to scp/ and the pages that load them
+ * What the plugin sets up when it is enabled: files in scp/, the pages that
+ * load them, the queue column and the database
  *
  * @coversNothing
  */
@@ -31,6 +32,29 @@ final class PluginFilesSmokeTest extends SmokeTestCase
 
         $this->assertStringStartsWith('<!DOCTYPE HTML', $page);
         $this->assertStringContainsString('subticket-queue-indicator.js', substr($page, 0, (int)strpos($page, '</head>')));
+    }
+
+    public function testTheQueueColumnCountsTheTicketsTheAgentMaySee(): void
+    {
+        [$parent, $child] = [self::number(), self::number()];
+        $parentId = self::ticket($parent);
+        $childId = self::ticket($child);
+        $this->assertTrue(self::link('linker', $childId, $parent)->result()['success']);
+
+        $ids = [(string)$parentId, (string)$childId];
+        $this->assertEquals([$parentId => 1, $childId => 0], self::helpdesk('queue-counts', 'linker', ...$ids));
+        $this->assertEquals([$parentId => 0, $childId => 0], self::helpdesk('queue-counts', 'outsider', ...$ids));
+    }
+
+    public function testTheDatabaseIsSetUp(): void
+    {
+        foreach (['ost_ticket_hierarchy_metadata', 'ost_ticket_progress'] as $table) {
+            $this->assertSame($table, self::value("SHOW TABLES LIKE '$table'"));
+        }
+        $this->assertSame('version', self::value("SHOW COLUMNS FROM ost_ticket LIKE 'version'"));
+        foreach (['idx_ticket_pid', 'idx_ticket_hierarchy'] as $index) {
+            $this->assertSame('ost_ticket', self::value("SHOW INDEX FROM ost_ticket WHERE Key_name = '$index'"), $index);
+        }
     }
 
     public function testTheOverviewShowsOnlyTicketsTheAgentMaySee(): void

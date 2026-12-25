@@ -35,10 +35,6 @@ jobs:
       - name: Install Composer Dependencies
         run: composer install --prefer-dist --no-progress --no-interaction
 
-      # Security advisories of the (development) dependencies in composer.lock
-      - name: Composer Audit
-        run: composer audit --locked
-
       - name: PHP Syntax Check
         run: |
           echo "Checking PHP syntax..."

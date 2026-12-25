@@ -12,7 +12,7 @@
  *   ticket DEPT NUMBER     create a ticket in the department "support" or
  *                          "other" and give it the number
  *   merge PARENT CHILD     merge the ticket with the number CHILD into PARENT
- *   plugin-option KEY VAL  store an option of the plugin
+ *   queue-counts AGENT ID...  subtickets the queue column counts for the agent
  */
 
 declare(strict_types=1);
@@ -117,11 +117,9 @@ switch ($action) {
         if (!$ticket) {
             fail('Ticket not created', $errors);
         }
-        // The help topic has chosen the department
-        $ticket->dept_id = departmentId($department);
         $ticket->number = $number;
         if (!$ticket->save()) {
-            fail('Number and department not saved');
+            fail('Number not saved');
         }
         $result = (int)$ticket->getId();
         break;
@@ -143,10 +141,12 @@ switch ($action) {
         }
         break;
 
-    case 'plugin-option':
-        [$key, $value] = $arguments;
-        foreach (PluginInstance::objects() as $instance) {
-            $instance->getConfig()->set($key, $value);
+    case 'queue-counts':
+        $thisstaff = Staff::lookup(array_shift($arguments));
+        $tickets = Ticket::objects()->filter(['ticket_id__in' => $arguments])->values('ticket_id');
+        $result = [];
+        foreach (ParentTicketDecoration::annotate($tickets) as $row) {
+            $result[$row['ticket_id']] = (int)$row['_child_count'];
         }
         break;
 

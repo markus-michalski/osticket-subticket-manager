@@ -118,6 +118,18 @@ class AjaxEndpointTest extends TestCase
         $this->assertSame('Multiple SubticketPlugin installations detected', $response['body']);
     }
 
+    public function testInvalidRequestsAreAnsweredWithStatus400(): void
+    {
+        $url = $this->serve('subticket-manager');
+
+        foreach (['children' => 'Missing ticket ID', 'create' => 'Invalid action', '' => 'Invalid action'] as $action => $error) {
+            $response = $this->request("$url?action=$action");
+
+            $this->assertSame(400, $response['status'], $action);
+            $this->assertSame(['error' => $error], json_decode($response['body'], true), $action);
+        }
+    }
+
     public function testEveryActionSendsStatus429AtTheLimit(): void
     {
         $url = $this->serve('subticket-manager');

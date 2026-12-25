@@ -1,11 +1,6 @@
 <?php
 /**
- * Phase 4 Tests: Frontend Hooks Registration
- *
- * TDD Cycle 1: RED Phase
- * Tests that frontend hooks are properly registered with osTicket's signal system
- *
- * Expected to FAIL initially - implementation comes in GREEN phase!
+ * Signals, pages and scripts the plugin registers with osTicket
  */
 
 // Load bootstrap

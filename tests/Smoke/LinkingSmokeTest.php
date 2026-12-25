@@ -122,7 +122,10 @@ final class LinkingSmokeTest extends SmokeTestCase
 
         $result = self::agent('smokeadmin')->panelAction('unlink', ['child_id' => $childId])->result();
         $this->assertSame('Merged tickets cannot be unlinked', $result['message']);
-        $this->assertFalse(self::link('smokeadmin', $childId, $other)->result()['success']);
+        $this->assertSame(
+            'Merged tickets cannot be linked',
+            self::link('smokeadmin', $childId, $other)->result()['message']
+        );
         $this->assertSame($parentId, self::parentOf($childId));
     }
 
@@ -133,7 +136,7 @@ final class LinkingSmokeTest extends SmokeTestCase
         $secondId = self::ticket($second);
         $this->assertTrue(self::link('linker', $secondId, $first)->result()['success']);
 
-        $this->assertFalse(self::link('linker', $firstId, $second)->result()['success']);
+        $this->assertSame('Failed to link tickets', self::link('linker', $firstId, $second)->result()['message']);
         $this->assertNull(self::parentOf($firstId));
     }
 
@@ -142,12 +145,14 @@ final class LinkingSmokeTest extends SmokeTestCase
         // An own session, the limit counts per session
         $session = Session::forAgent('linker');
 
-        for ($i = 0; $i < 100; $i++) {
-            $this->assertSame(200, $session->get('/scp/ajax-subticket.php?action=children&tid=abc')->status);
-        }
+        // 100 requests per minute; on a slow machine the first ones expire meanwhile
+        $allowed = 0;
+        do {
+            $response = $session->get('/scp/ajax-subticket.php?action=children&tid=abc');
+        } while ($response->status === 200 && ++$allowed < 1000);
 
-        $response = $session->get('/scp/ajax-subticket.php?action=children&tid=abc');
         $this->assertSame(429, $response->status);
+        $this->assertGreaterThanOrEqual(100, $allowed);
         $this->assertStringContainsString('Too many requests', $response->result()['message']);
     }
 

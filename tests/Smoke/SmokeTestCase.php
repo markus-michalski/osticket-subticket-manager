@@ -6,6 +6,7 @@ namespace SubticketManager\Tests\Smoke;
 
 use mysqli;
 use PHPUnit\Framework\TestCase;
+use Throwable;
 
 /**
  * Base of the smoke tests, which use the osTicket of the container started by
@@ -13,22 +14,36 @@ use PHPUnit\Framework\TestCase;
  */
 abstract class SmokeTestCase extends TestCase
 {
-    protected const OSTICKET_ROOT = '/var/www/html/';
     protected const PLUGIN = 'osticket-subticket-manager';
 
     private static ?mysqli $database = null;
     private static bool $prepared = false;
+    private static ?Throwable $setUpError = null;
 
     /** @var array<string, Session> */
     private static array $sessions = [];
 
     public static function setUpBeforeClass(): void
     {
+        // Without the agents and the plugin every test fails, with the same reason
+        if (self::$setUpError !== null) {
+            throw self::$setUpError;
+        }
         if (self::$prepared) {
             return;
         }
-        self::$prepared = true;
 
+        try {
+            self::prepare();
+            self::$prepared = true;
+        } catch (Throwable $error) {
+            self::$setUpError = $error;
+            throw $error;
+        }
+    }
+
+    private static function prepare(): void
+    {
         self::helpdesk('agents');
 
         // The administrator installs and enables the plugin in the admin panel

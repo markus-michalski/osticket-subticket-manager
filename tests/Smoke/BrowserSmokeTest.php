@@ -66,6 +66,57 @@ final class BrowserSmokeTest extends SmokeTestCase
         $this->assertNull(self::parentOf($childId));
     }
 
+    public function testUnlinkAChild(): void
+    {
+        [$parentId, $childId] = self::linkedTickets();
+
+        $this->browser->open("/scp/tickets.php?id=$parentId");
+        $this->waitForPanel();
+        $this->browser->click('[data-action=unlink-child]');
+        $this->assertSame('Remove this child ticket?', $this->browser->acceptDialog());
+        $this->assertStringContainsString('Successfully unlinked child ticket', $this->browser->acceptDialog());
+
+        $this->assertNull(self::parentOf($childId));
+    }
+
+    public function testCreateSubticketOpensTheFormWithTheParent(): void
+    {
+        $parentId = self::ticket(self::number());
+
+        $this->browser->open("/scp/tickets.php?id=$parentId");
+        $this->waitForPanel();
+        $this->browser->click('[data-action=create-child]');
+
+        $this->browser->waitFor(
+            "(document.querySelector('form input[name=subticket_parent]') || {}).value === '$parentId'"
+        );
+        $this->addToAssertionCount(1);
+    }
+
+    public function testTheQueueMarksParentTickets(): void
+    {
+        [$parentId, $childId] = self::linkedTickets();
+        $marker = 'jQuery(\'table.queue a[href*="tickets.php?id=%d"]\').closest("tr").find(".parent-indicator small")';
+
+        $this->browser->open('/scp/tickets.php');
+        $this->browser->waitFor('window.jQuery && ' . sprintf($marker, $parentId) . '.text() === "1"');
+        $this->browser->waitFor(sprintf($marker, $childId) . '.length === 0');
+        $this->addToAssertionCount(1);
+    }
+
+    /**
+     * @return array{int, int} IDs of the parent and the child
+     */
+    private static function linkedTickets(): array
+    {
+        $number = self::number();
+        $parentId = self::ticket($number);
+        $childId = self::ticket(self::number());
+        self::assertTrue(self::link('linker', $childId, $number)->result()['success']);
+
+        return [$parentId, $childId];
+    }
+
     /**
      * The panel loads its script after the page. osTicket scrolls to the last
      * thread entry with an animation, until it ends a click can miss the button.

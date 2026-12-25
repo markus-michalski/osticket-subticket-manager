@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace SubticketManager\UI;
 
+use SubticketManager\Hierarchy\HierarchyService;
+
 /**
  * PanelRenderer - Renders the subticket UI panel in ticket view
  *
@@ -16,11 +18,17 @@ namespace SubticketManager\UI;
  */
 final class PanelRenderer
 {
-    private string $pluginUrl;
+    private string $scpUrl;
+    private string $scpDir;
 
-    public function __construct(string $pluginUrl)
+    /**
+     * @param string $scpUrl URL path of osTicket's scp/ directory
+     * @param string $scpDir The same directory in the file system
+     */
+    public function __construct(string $scpUrl, string $scpDir)
     {
-        $this->pluginUrl = rtrim($pluginUrl, '/');
+        $this->scpUrl = rtrim($scpUrl, '/');
+        $this->scpDir = rtrim($scpDir, '/');
     }
 
     /**
@@ -30,11 +38,17 @@ final class PanelRenderer
      * @param array|null $parent Parent ticket data, or ['restricted' => true] without access
      * @param array<int, array> $children Array of child tickets
      * @param string $csrfToken CSRF token for AJAX
+     * @param array<int, string> $mergeRoles See HierarchyService::getMergeRoles()
      * @return string Complete HTML output
      */
-    public function render(int $ticketId, ?array $parent, array $children, string $csrfToken): string
-    {
-        $html = $this->renderPanel($ticketId, $parent, $children, $csrfToken);
+    public function render(
+        int $ticketId,
+        ?array $parent,
+        array $children,
+        string $csrfToken,
+        array $mergeRoles = []
+    ): string {
+        $html = $this->renderPanel($ticketId, $parent, $children, $csrfToken, $mergeRoles);
         $html .= $this->getCss();
         $html .= $this->getJavaScript();
 
@@ -43,9 +57,16 @@ final class PanelRenderer
 
     /**
      * Render the panel HTML structure
+     *
+     * @param array<int, string> $mergeRoles See HierarchyService::getMergeRoles()
      */
-    private function renderPanel(int $ticketId, ?array $parent, array $children, string $csrfToken): string
-    {
+    private function renderPanel(
+        int $ticketId,
+        ?array $parent,
+        array $children,
+        string $csrfToken,
+        array $mergeRoles
+    ): string {
         $html = '<div class="subticket-panel section-break" data-ticket-id="' . $ticketId . '" data-csrf-token="' . htmlspecialchars($csrfToken) . '">';
 
         // Parent ticket badge
@@ -54,10 +75,10 @@ final class PanelRenderer
         }
 
         // Parent section
-        $html .= $this->renderParentSection($ticketId, $parent);
+        $html .= $this->renderParentSection($ticketId, $parent, $mergeRoles);
 
         // Children section
-        $html .= $this->renderChildrenSection($ticketId, $children);
+        $html .= $this->renderChildrenSection($ticketId, $children, $mergeRoles);
 
         $html .= '</div>';
 
@@ -82,15 +103,21 @@ HTML;
 
     /**
      * Render the parent section
+     *
+     * @param array<int, string> $mergeRoles See HierarchyService::getMergeRoles()
      */
-    private function renderParentSection(int $ticketId, ?array $parent): string
+    private function renderParentSection(int $ticketId, ?array $parent, array $mergeRoles): string
     {
+        $unlinkButton = ($mergeRoles[$ticketId] ?? null) === HierarchyService::MERGE_CHILD
+            ? ''
+            : '<button type="button" data-action="unlink-parent" data-ticket-id="' . $ticketId . '" class="button subticket-action">Unlink from Parent</button>';
+
         $html = '<div class="subticket-section parent-section">';
         $html .= '<h3>Parent Ticket</h3>';
 
         if (!empty($parent['restricted'])) {
             $html .= '<p class="no-data">You do not have access to the parent ticket</p>';
-            $html .= '<button type="button" data-action="unlink-parent" data-ticket-id="' . $ticketId . '" class="button subticket-action">Unlink from Parent</button>';
+            $html .= $unlinkButton;
         } elseif ($parent) {
             $parentId = (int)$parent['ticket_id'];
             $number = htmlspecialchars($parent['number']);
@@ -104,12 +131,12 @@ HTML;
     </a>
     <span class="status-label">($status)</span>
     <br>
-    <button type="button" data-action="unlink-parent" data-ticket-id="$ticketId" class="button subticket-action">Unlink from Parent</button>
+    $unlinkButton
 </div>
 HTML;
         } else {
             $html .= '<p class="no-data">No parent ticket</p>';
-            $html .= '<button type="button" data-action="link-parent" data-ticket-id="' . $ticketId . '" class="button subticket-action">Link to Parent</button>';
+            $html .= isset($mergeRoles[$ticketId]) ? '' : '<button type="button" data-action="link-parent" data-ticket-id="' . $ticketId . '" class="button subticket-action">Link to Parent</button>';
         }
 
         $html .= '</div>';
@@ -119,8 +146,10 @@ HTML;
 
     /**
      * Render the children section
+     *
+     * @param array<int, string> $mergeRoles See HierarchyService::getMergeRoles()
      */
-    private function renderChildrenSection(int $ticketId, array $children): string
+    private function renderChildrenSection(int $ticketId, array $children, array $mergeRoles): string
     {
         $html = '<div class="subticket-section children-section">';
         $html .= '<h3>Child Tickets</h3>';
@@ -128,14 +157,14 @@ HTML;
         if (!empty($children)) {
             $html .= '<ul class="children-list">';
             foreach ($children as $child) {
-                $html .= $this->renderChildItem($ticketId, $child);
+                $html .= $this->renderChildItem($ticketId, $child, $mergeRoles);
             }
             $html .= '</ul>';
         } else {
             $html .= '<p class="no-data">No child tickets</p>';
         }
 
-        $html .= '<button type="button" data-action="create-child" data-ticket-id="' . $ticketId . '" class="button button-primary subticket-action">Create Subticket</button>';
+        $html .= isset($mergeRoles[$ticketId]) ? '' : '<button type="button" data-action="create-child" data-ticket-id="' . $ticketId . '" class="button button-primary subticket-action">Create Subticket</button>';
         $html .= '</div>';
 
         return $html;
@@ -143,13 +172,18 @@ HTML;
 
     /**
      * Render a single child item
+     *
+     * @param array<int, string> $mergeRoles See HierarchyService::getMergeRoles()
      */
-    private function renderChildItem(int $parentTicketId, array $child): string
+    private function renderChildItem(int $parentTicketId, array $child, array $mergeRoles): string
     {
         $childId = (int)$child['id'];
         $number = htmlspecialchars($child['number']);
         $subject = htmlspecialchars($child['subject'] ?? '');
         $status = htmlspecialchars($child['status'] ?? 'Unknown');
+        $unlinkButton = ($mergeRoles[$childId] ?? null) === HierarchyService::MERGE_CHILD
+            ? ''
+            : '<button type="button" data-action="unlink-child" data-child-id="' . $childId . '" data-ticket-id="' . $parentTicketId . '" class="button button-sm subticket-action">Unlink</button>';
 
         return <<<HTML
 <li class="child-item">
@@ -157,7 +191,7 @@ HTML;
         <strong>#$number:</strong> $subject
     </a>
     <span class="status-label">($status)</span>
-    <button type="button" data-action="unlink-child" data-child-id="$childId" data-ticket-id="$parentTicketId" class="button button-sm subticket-action">Unlink</button>
+    $unlinkButton
 </li>
 HTML;
     }
@@ -296,13 +330,19 @@ CSS;
     }
 
     /**
+     * URL of a deployed script, changes whenever the script is deployed again
+     */
+    private function getScriptUrl(string $file): string
+    {
+        return $this->scpUrl . '/' . $file . '?v=' . (int)@filemtime($this->scpDir . '/' . $file);
+    }
+
+    /**
      * Get JavaScript for loading the panel script
      */
     public function getJavaScript(): string
     {
-        // Browsers load the script again after an update
-        $modified = (int)@filemtime(dirname(__DIR__, 2) . '/js/subticket-panel.js');
-        $jsUrl = $this->pluginUrl . '/js/subticket-panel.js?v=' . $modified;
+        $jsUrl = $this->getScriptUrl('subticket-panel.js');
 
         return <<<JS
 <script>
@@ -332,7 +372,7 @@ JS;
      */
     public function getQueueIndicatorJavaScript(): string
     {
-        $jsUrl = $this->pluginUrl . '/js/queue-indicator.js';
+        $jsUrl = $this->getScriptUrl('subticket-queue-indicator.js');
 
         return <<<JS
 <script>
@@ -349,7 +389,7 @@ JS;
     script.src = '$jsUrl';
     script.async = false;
     script.onerror = function() {
-        console.error('[SubticketManager] Failed to load queue-indicator.js');
+        console.error('[SubticketManager] Failed to load subticket-queue-indicator.js');
     };
     document.head.appendChild(script);
 })();

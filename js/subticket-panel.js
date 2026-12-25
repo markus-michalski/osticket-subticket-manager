@@ -166,7 +166,7 @@
                     console.error('[Subticket] Link error:', status, error);
                     self.isLinking = false;
                     self.hideLoading($panel);
-                    self.showError('Server error: ' + error);
+                    self.showError(self.getRequestError(xhr, error));
                 }
             });
         },
@@ -205,7 +205,7 @@
                 }.bind(this),
                 error: function(xhr, status, error) {
                     this.hideLoading($panel);
-                    this.showError('Server error: ' + error);
+                    this.showError(this.getRequestError(xhr, error));
                 }.bind(this)
             });
         },
@@ -246,7 +246,7 @@
                 }.bind(this),
                 error: function(xhr, status, error) {
                     this.hideLoading($panel);
-                    this.showError('Server error: ' + error);
+                    this.showError(this.getRequestError(xhr, error));
                 }.bind(this)
             });
         },
@@ -325,6 +325,17 @@
             } else {
                 alert('✓ ' + message);
             }
+        },
+
+        /**
+         * Get the message for a failed request
+         *
+         * @param {jqXHR} xhr Failed request
+         * @param {string} error HTTP status text
+         * @returns {string} Message of the server, if it sent one
+         */
+        getRequestError: function(xhr, error) {
+            return (xhr.responseJSON && xhr.responseJSON.message) || 'Server error: ' + error;
         },
 
         /**

@@ -65,7 +65,38 @@ class QueueIndicatorHeadInjectionTest extends TestCase
 
         $this->assertSame(0, strpos($result, '<!DOCTYPE html>'));
         $this->assertSame(1, substr_count($result, '<script>'), 'Loader must be injected exactly once');
-        $this->assertLessThan(strpos($result, '</head>'), strpos($result, 'queue-indicator.js'));
+        $this->assertStringContainsString("'/scp/subticket-queue-indicator.js?v=", $result);
+        $this->assertLessThan(strpos($result, '</head>'), strpos($result, "'/scp/subticket-queue-indicator.js?v="));
+    }
+
+    /**
+     * @dataProvider pjaxProvider
+     */
+    public function testNewTicketFormContainsTheParent(bool $pjax)
+    {
+        $form = '<input type="hidden" name="a" value="open">';
+        $_GET = ['a' => 'open', 'subticket_parent' => '7'];
+        if ($pjax) {
+            $_SERVER['HTTP_X_PJAX'] = 'true';
+        }
+
+        try {
+            $result = $this->renderPage(str_replace('</body>', $form . '</body>', self::DOCUMENT));
+        } finally {
+            $_GET = [];
+            unset($_SERVER['HTTP_X_PJAX']);
+        }
+
+        $this->assertStringContainsString($form . '<input type="hidden" name="subticket_parent" value="7">', $result);
+        $this->assertStringContainsString('queue-indicator.js', $result);
+    }
+
+    /**
+     * @return array<string, array<int, bool>>
+     */
+    public function pjaxProvider(): array
+    {
+        return ['full page' => [false], 'PJAX' => [true]];
     }
 
     public function testOtherContentTypesStayUnchanged()
@@ -96,9 +127,9 @@ class QueueIndicatorHeadInjectionTest extends TestCase
 
         $_SERVER['HTTP_X_PJAX'] = 'true';
         try {
-            $plugin->injectQueueIndicatorScript('x', PHP_OUTPUT_HANDLER_START | PHP_OUTPUT_HANDLER_CLEAN);
-            $first = $plugin->injectQueueIndicatorScript('a', PHP_OUTPUT_HANDLER_FLUSH);
-            $last = $plugin->injectQueueIndicatorScript('b', PHP_OUTPUT_HANDLER_FINAL);
+            $plugin->filterStaffPage('x', PHP_OUTPUT_HANDLER_START | PHP_OUTPUT_HANDLER_CLEAN);
+            $first = $plugin->filterStaffPage('a', PHP_OUTPUT_HANDLER_FLUSH);
+            $last = $plugin->filterStaffPage('b', PHP_OUTPUT_HANDLER_FINAL);
         } finally {
             unset($_SERVER['HTTP_X_PJAX']);
         }
@@ -143,7 +174,7 @@ class QueueIndicatorHeadInjectionTest extends TestCase
     {
         $handler = new SubticketManager\Signal\TicketEventHandler(
             new SubticketManager\Hierarchy\HierarchyService(),
-            new PanelRenderer('/plugin')
+            new PanelRenderer('/scp', __DIR__)
         );
 
         $this->assertSame($expected, $handler->acceptsQueueIndicator($headers));

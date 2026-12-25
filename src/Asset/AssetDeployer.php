@@ -10,12 +10,21 @@ namespace SubticketManager\Asset;
  * Handles deployment of:
  * - Admin pages to /scp/ directory
  * - AJAX handlers to /scp/ directory
+ * - Scripts to /scp/ directory, browsers have no access to include/
  * - Version tracking for auto-deployment
  *
  * @package SubticketManager
  */
 final class AssetDeployer
 {
+    /** Source in the plugin directory => file name in scp/ */
+    private const FILES = [
+        'scp-files/subtickets.php' => 'subtickets.php',
+        'scp-files/ajax-subticket.php' => 'ajax-subticket.php',
+        'js/subticket-panel.js' => 'subticket-panel.js',
+        'js/queue-indicator.js' => 'subticket-queue-indicator.js',
+    ];
+
     private string $pluginDir;
     private string $scpDir;
     private string $versionFile;
@@ -35,12 +44,12 @@ final class AssetDeployer
      */
     public function deployAll(array &$errors): bool
     {
-        $results = [
-            $this->deployFile('scp-files/subtickets.php', 'subtickets.php', $errors),
-            $this->deployFile('scp-files/ajax-subticket.php', 'ajax-subticket.php', $errors),
-        ];
+        $success = true;
+        foreach (self::FILES as $source => $target) {
+            $success = $this->deployFile($source, $target, $errors) && $success;
+        }
 
-        return !in_array(false, $results, true);
+        return $success;
     }
 
     /**
@@ -105,7 +114,7 @@ final class AssetDeployer
     }
 
     /**
-     * Check if deployment is needed based on version
+     * Check if the version changed or a deployed file is missing or outdated
      *
      * @param string $currentVersion Current plugin version
      * @return bool True if deployment is needed
@@ -116,8 +125,28 @@ final class AssetDeployer
             return true;
         }
 
+        foreach (self::FILES as $source => $target) {
+            if ($this->isOutdated($this->pluginDir . '/' . $source, $this->scpDir . '/' . $target)) {
+                return true;
+            }
+        }
+
         $deployedVersion = trim(file_get_contents($this->versionFile));
         return $deployedVersion !== $currentVersion;
+    }
+
+    /**
+     * Check if a copy is missing or older than a source with other content
+     *
+     * Git installations change files without a new version.
+     */
+    private function isOutdated(string $source, string $target): bool
+    {
+        if (!file_exists($target)) {
+            return true;
+        }
+
+        return @filemtime($source) > filemtime($target) && sha1_file($source) !== sha1_file($target);
     }
 
     /**
@@ -141,11 +170,12 @@ final class AssetDeployer
     public function removeAll(): bool
     {
         $files = [
-            $this->scpDir . '/subtickets.php',
-            $this->scpDir . '/ajax-subticket.php',
             $this->scpDir . '/apps.php', // deployed by earlier versions
             $this->versionFile,
         ];
+        foreach (self::FILES as $target) {
+            $files[] = $this->scpDir . '/' . $target;
+        }
 
         $success = true;
         foreach ($files as $file) {

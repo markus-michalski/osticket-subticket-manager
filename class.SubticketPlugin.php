@@ -153,10 +153,7 @@ class SubticketPlugin extends Plugin
         $this->initializeServices();
         $this->populateConfigCache();
 
-        // Store subticket parent from URL (with validation)
-        $this->eventHandler->storeParentFromUrl();
-
-        // Auto-deploy files if version changed
+        // Auto-deploy files if version changed or files are missing
         $this->checkAndAutoDeployFiles();
 
         // Initialize database tables
@@ -183,12 +180,12 @@ class SubticketPlugin extends Plugin
     private function initializeServices(): void
     {
         $scpDir = defined('INCLUDE_DIR') ? INCLUDE_DIR . '../scp' : __DIR__ . '/tests/mocks/scp';
-        $pluginUrl = $this->getPluginUrl();
+        $scpUrl = (defined('ROOT_PATH') ? ROOT_PATH : '/') . 'scp/';
 
         $this->assetDeployer = new AssetDeployer(__DIR__, $scpDir);
         $this->databaseService = new DatabaseService();
         $this->hierarchyService = new HierarchyService();
-        $this->panelRenderer = new PanelRenderer($pluginUrl);
+        $this->panelRenderer = new PanelRenderer($scpUrl, $scpDir);
         $this->eventHandler = new TicketEventHandler(
             $this->hierarchyService,
             $this->panelRenderer
@@ -294,7 +291,8 @@ class SubticketPlugin extends Plugin
      * bootstrap() runs before osTicket sends any output, so the loader must
      * not be echoed here: anything printed in front of <!DOCTYPE html> puts
      * the browser into quirks mode and breaks the positioning of osTicket's
-     * dialogs. The script is buffered into <head> instead.
+     * dialogs. The script is buffered into <head> instead. The same buffer
+     * adds the parent to the new ticket form.
      */
     private function loadQueueIndicatorScript(): void
     {
@@ -302,12 +300,13 @@ class SubticketPlugin extends Plugin
             return;
         }
 
-        ob_start([$this, 'injectQueueIndicatorScript']);
+        ob_start([$this, 'filterStaffPage']);
         subticket_log('Queue indicator script buffered for <head>');
     }
 
     /**
      * Output buffer callback: place the queue indicator loader inside <head>
+     * and the parent of a new subticket inside the form
      *
      * PJAX navigation (X-PJAX request header) returns a body fragment without
      * <head>; osTicket's own header.inc.php prints extra <script> headers at
@@ -317,12 +316,13 @@ class SubticketPlugin extends Plugin
      * @param string $buffer Response body collected by ob_start()
      * @param int    $phase  PHP_OUTPUT_HANDLER_* flags, PHP calls this for every flush and clean
      */
-    public function injectQueueIndicatorScript(string $buffer, int $phase = PHP_OUTPUT_HANDLER_FINAL): string
+    public function filterStaffPage(string $buffer, int $phase = PHP_OUTPUT_HANDLER_FINAL): string
     {
         if (!$this->eventHandler->acceptsQueueIndicator($this->getResponseHeaders())) {
             return $buffer;
         }
 
+        $buffer = $this->eventHandler->addParentField($buffer);
         $snippet = $this->panelRenderer->getQueueIndicatorJavaScript();
 
         if (isset($_SERVER['HTTP_X_PJAX'])) {
@@ -358,7 +358,7 @@ class SubticketPlugin extends Plugin
             return;
         }
 
-        subticket_log('Auto-deploying files', "Version changed to $currentVersion");
+        subticket_log('Auto-deploying files', "Version $currentVersion");
 
         $errors = [];
         if ($this->assetDeployer->deployAll($errors)) {
@@ -481,18 +481,31 @@ class SubticketPlugin extends Plugin
     }
 
     /**
-     * Check the configured limits for a link made by an agent
+     * Check if an agent may create a link
      *
-     * linkTicket() does not apply them, other plugins may link freely.
+     * Applies the configured limits, which linkTicket() leaves out, because
+     * other plugins may exceed them. Both refuse merged tickets.
      *
      * @param int $childId
      * @param int $parentId
      * @return string|null Reason for the agent, null if the link is allowed
      */
-    public function getLimitViolation($childId, $parentId): ?string
+    public function getLinkRefusal($childId, $parentId): ?string
     {
         $this->ensureServicesInitialized();
-        return $this->hierarchyService->getLimitViolation((int)$childId, (int)$parentId);
+        return $this->hierarchyService->getLinkRefusal((int)$childId, (int)$parentId);
+    }
+
+    /**
+     * Check if osTicket has merged a ticket into another one
+     *
+     * @param int $ticketId
+     * @return bool
+     */
+    public function isMergedChild($ticketId): bool
+    {
+        $this->ensureServicesInitialized();
+        return $this->hierarchyService->isMergedChild((int)$ticketId);
     }
 
     /**
@@ -552,17 +565,6 @@ class SubticketPlugin extends Plugin
         }
 
         return '';
-    }
-
-    /**
-     * Get plugin base URL
-     */
-    public function getPluginUrl(): string
-    {
-        $pluginDir = basename(__DIR__);
-        $rootPath = defined('ROOT_PATH') ? ROOT_PATH : '/';
-
-        return $rootPath . 'include/plugins/' . $pluginDir;
     }
 
     /**

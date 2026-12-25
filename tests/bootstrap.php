@@ -15,7 +15,9 @@ define('PHPUNIT_RUNNING', true);
 
 // Define osTicket paths (mock for testing)
 define('OSTSCPINC', dirname(__DIR__) . '/tests/mocks/');
-define('INCLUDE_DIR', OSTSCPINC);
+if (!defined('INCLUDE_DIR')) {
+    define('INCLUDE_DIR', OSTSCPINC);
+}
 define('OSTADMININC', true); // Required for some osTicket functionality
 
 // Load Composer autoloader
@@ -130,6 +132,27 @@ if (!class_exists('Ticket')) {
 
         const PERM_LINK = 'ticket.link';
         const PERM_CREATE = 'ticket.create';
+
+        const FLAG_COMBINE_THREADS = 0x0001;
+        const FLAG_SEPARATE_THREADS = 0x0002;
+        const FLAG_LINKED = 0x0008;
+        const FLAG_PARENT = 0x0010;
+
+        public static function getMergeTypeByFlag($flag) {
+            if (($flag & self::FLAG_COMBINE_THREADS) != 0) {
+                return 'combine';
+            }
+
+            return ($flag & self::FLAG_SEPARATE_THREADS) != 0 ? 'separate' : 'visual';
+        }
+
+        public static function isParentStatic($flag = false) {
+            return is_numeric($flag) && ($flag & self::FLAG_PARENT) != 0;
+        }
+
+        public function getFlags() {
+            return $this->data['flags'] ?? 0;
+        }
 
         /**
          * Tickets registered in $__test_tickets win. For every other id
@@ -425,6 +448,7 @@ class MockTicketsVisibility {
 class MockTicketQuery implements IteratorAggregate {
     public $filters = array();
     public $aggregates = array();
+    private $fields = array('ticket_id');
 
     public function filter($filter) {
         $this->filters[] = $filter;
@@ -435,7 +459,8 @@ class MockTicketQuery implements IteratorAggregate {
         return $this;
     }
 
-    public function values_flat($field) {
+    public function values_flat(...$fields) {
+        $this->fields = $fields;
         return $this;
     }
 
@@ -457,7 +482,10 @@ class MockTicketQuery implements IteratorAggregate {
                     continue 2;
                 }
             }
-            $rows[] = array($id);
+            $values = array('ticket_id' => $id, 'flags' => $ticket->getFlags());
+            $rows[] = array_map(function ($field) use ($values) {
+                return $values[$field];
+            }, $this->fields);
         }
 
         return new ArrayIterator($rows);

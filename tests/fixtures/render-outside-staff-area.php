@@ -62,11 +62,13 @@ function db_fetch_array($result)
 }
 
 $thisstaff = new Staff();
-$_SESSION = ['subticket_parent' => 1];
+$_SERVER['SCRIPT_NAME'] = '/scp/tickets.php';
+$_SERVER['REQUEST_METHOD'] = 'POST';
+$_POST = ['do' => 'create', 'a' => 'open', 'subticket_parent' => '1'];
 
 $handler = new SubticketManager\Signal\TicketEventHandler(
     new SubticketManager\Hierarchy\HierarchyService(),
-    new SubticketManager\UI\PanelRenderer('/plugin')
+    new SubticketManager\UI\PanelRenderer('/scp', __DIR__)
 );
 
 $html = $handler->onTicketView(new Ticket(), 'token');

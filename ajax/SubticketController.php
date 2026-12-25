@@ -22,6 +22,11 @@ class SubticketController {
     private TicketAccessGuard $accessGuard;
 
     /**
+     * HTTP status that belongs to the last result
+     */
+    private int $httpStatus = 200;
+
+    /**
      * Rate limiting configuration
      * Max requests per minute per user (DoS protection)
      */
@@ -41,6 +46,13 @@ class SubticketController {
     }
 
     /**
+     * HTTP status for the last result: 429 at the request limit, otherwise 200
+     */
+    public function getHttpStatus(): int {
+        return $this->httpStatus;
+    }
+
+    /**
      * Check rate limit for current user
      *
      * Implements session-based rate limiting to prevent DoS attacks.
@@ -52,6 +64,8 @@ class SubticketController {
      * @return array|null Error response if rate limit exceeded, null if OK
      */
     private function checkRateLimit() {
+        $this->httpStatus = 200;
+
         // Start session if not already started (osTicket might do this already)
         if (session_status() === PHP_SESSION_NONE) {
             @session_start();
@@ -73,10 +87,8 @@ class SubticketController {
             $remainingTime = $_SESSION[$key]['blocked_until'] - $now;
             subticket_log('Rate limit exceeded', "Blocked for {$remainingTime}s more");
 
-            return $this->errorResponse(
-                "Too many requests. Please try again in {$remainingTime} seconds.",
-                429  // HTTP 429 Too Many Requests
-            );
+            $this->httpStatus = 429;
+            return $this->errorResponse("Too many requests. Please try again in {$remainingTime} seconds.");
         }
 
         // Remove requests outside the time window
@@ -94,10 +106,8 @@ class SubticketController {
 
             subticket_log('Rate limit exceeded', 'Blocking user for 60s');
 
-            return $this->errorResponse(
-                'Too many requests. Please wait 60 seconds before trying again.',
-                429
-            );
+            $this->httpStatus = 429;
+            return $this->errorResponse('Too many requests. Please wait 60 seconds before trying again.');
         }
 
         // Add current request to tracker
@@ -190,10 +200,15 @@ class SubticketController {
             return $this->errorResponse(self::ACCESS_DENIED);
         }
 
-        // 4. Execute unlinkTicket operation
+        // 4. A merged ticket would lose the connection to its messages
+        if ($this->plugin->isMergedChild($childId)) {
+            return $this->errorResponse('Merged tickets cannot be unlinked');
+        }
+
+        // 5. Execute unlinkTicket operation
         $result = $this->plugin->unlinkTicket($childId);
 
-        // 5. Return response based on result
+        // 6. Return response based on result
         if ($result) {
             return $this->successResponse('Ticket successfully unlinked');
         } else {
@@ -253,10 +268,10 @@ class SubticketController {
             return $this->errorResponse('Parent ticket not found or not accessible');
         }
 
-        // 5. Check the configured limits
-        $violation = $this->plugin->getLimitViolation($childId, $resolvedParentId);
-        if ($violation !== null) {
-            return $this->errorResponse($violation);
+        // 5. Check the configured limits and refuse merged tickets
+        $refusal = $this->plugin->getLinkRefusal($childId, $resolvedParentId);
+        if ($refusal !== null) {
+            return $this->errorResponse($refusal);
         }
 
         // 6. Link the tickets (checks existence, self-link and loops)

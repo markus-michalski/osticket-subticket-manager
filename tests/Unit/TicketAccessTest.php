@@ -42,6 +42,7 @@ class TicketAccessTest extends TestCase
         $GLOBALS['thisstaff'] = new \Staff([1]);
         $_SESSION = [];
         $_GET = [];
+        $_POST = [];
 
         $this->plugin = new \TestableSubticketPlugin();
         $this->controller = new \SubticketController($this->plugin);
@@ -52,6 +53,7 @@ class TicketAccessTest extends TestCase
         $_SERVER = $this->server;
         $_SESSION = [];
         $_GET = [];
+        $_POST = [];
         $GLOBALS['__test_tickets'] = [];
         $GLOBALS['__test_ticket_access'] = true;
         $GLOBALS['__test_csrf_token'] = null;
@@ -305,12 +307,10 @@ class TicketAccessTest extends TestCase
         $this->assertStringContainsString('Unlink from Parent', $html);
     }
 
-    public function testPanelScriptUrlChangesWithTheFile(): void
+    public function testPanelScriptIsLoadedFromScp(): void
     {
-        $modified = filemtime(dirname(__DIR__, 2) . '/js/subticket-panel.js');
-
         $this->assertStringContainsString(
-            "subticket-panel.js?v=$modified",
+            "'/scp/subticket-panel.js?v=",
             $this->plugin->onTicketView($GLOBALS['__test_tickets'][1])
         );
     }
@@ -337,22 +337,53 @@ class TicketAccessTest extends TestCase
 
     // --- new ticket form ----------------------------------------------------
 
+    private const FORM = '<form action="tickets.php?a=open" method="post"><input type="hidden" name="a" value="open"></form>';
+
+    /**
+     * Send the new ticket form
+     *
+     * @param array<string, mixed> $fields
+     */
+    private function submitForm(array $fields, string $script = '/scp/tickets.php'): void
+    {
+        $_SERVER['SCRIPT_NAME'] = $script;
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_GET = ['a' => 'open'];
+        $_POST = $fields + ['do' => 'create', 'a' => 'open'];
+    }
+
+    /**
+     * Queries of a link that all limits allow
+     */
+    private function mockLinkQueries(): void
+    {
+        $limits = [[['state' => 'open']], [], [], []];
+        $this->mockQueries(array_merge($limits, [[['ticket_id' => 2]], [['ticket_id' => 1]], [], true]));
+    }
+
+    private function createHandler(): \SubticketManager\Signal\TicketEventHandler
+    {
+        return new \SubticketManager\Signal\TicketEventHandler(
+            new \SubticketManager\Hierarchy\HierarchyService(),
+            new \SubticketManager\UI\PanelRenderer('/scp', __DIR__)
+        );
+    }
+
     /**
      * @dataProvider formProvider
      * @param array<string, mixed> $get
      */
-    public function testParentIsStoredForTheStaffFormOnly(string $script, array $get, ?int $expected): void
+    public function testStaffFormCarriesTheParent(string $script, array $get, bool $expected): void
     {
         $_SERVER['SCRIPT_NAME'] = $script;
+        $_SERVER['REQUEST_METHOD'] = 'GET';
         $_GET = $get;
 
-        $handler = new \SubticketManager\Signal\TicketEventHandler(
-            new \SubticketManager\Hierarchy\HierarchyService(),
-            new \SubticketManager\UI\PanelRenderer('/plugin')
-        );
-        $handler->storeParentFromUrl();
+        $form = $this->createHandler()->addParentField(self::FORM);
 
-        $this->assertSame($expected, $_SESSION['subticket_parent'] ?? null);
+        $field = '<input type="hidden" name="a" value="open"><input type="hidden" name="subticket_parent" value="1"></form>';
+        $this->assertSame($expected ? str_replace('<input type="hidden" name="a" value="open"></form>', $field, self::FORM) : self::FORM, $form);
+        $this->assertSame([], $_SESSION);
     }
 
     /**
@@ -363,37 +394,94 @@ class TicketAccessTest extends TestCase
         $open = ['a' => 'open', 'subticket_parent' => '1'];
 
         return [
-            'staff form' => ['/scp/tickets.php', $open, 1],
-            'staff form in subdirectory' => ['/support/scp/tickets.php', $open, 1],
-            'client form' => ['/open.php', $open, null],
-            'client ticket page' => ['/tickets.php', $open, null],
-            'other staff page' => ['/scp/index.php', $open, null],
-            'other staff action' => ['/scp/tickets.php', ['subticket_parent' => '1'], null],
-            'array value' => ['/scp/tickets.php', ['a' => 'open', 'subticket_parent' => ['1']], null],
-            'no integer' => ['/scp/tickets.php', ['a' => 'open', 'subticket_parent' => '1.5'], null],
+            'staff form' => ['/scp/tickets.php', $open, true],
+            'staff form in subdirectory' => ['/support/scp/tickets.php', $open, true],
+            'plain form' => ['/scp/tickets.php', ['a' => 'open'], false],
+            'client form' => ['/open.php', $open, false],
+            'client ticket page' => ['/tickets.php', $open, false],
+            'other staff page' => ['/scp/index.php', $open, false],
+            'other staff action' => ['/scp/tickets.php', ['subticket_parent' => '1'], false],
+            'array value' => ['/scp/tickets.php', ['a' => 'open', 'subticket_parent' => ['1']], false],
+            'no integer' => ['/scp/tickets.php', ['a' => 'open', 'subticket_parent' => '1.5'], false],
+            'markup' => ['/scp/tickets.php', ['a' => 'open', 'subticket_parent' => '1"><script>'], false],
         ];
     }
 
-    public function testPlainFormForgetsAnEarlierParent(): void
+    public function testFormKeepsTheParentAfterAnInputError(): void
     {
-        $handler = new \SubticketManager\Signal\TicketEventHandler(
-            new \SubticketManager\Hierarchy\HierarchyService(),
-            new \SubticketManager\UI\PanelRenderer('/plugin')
+        $this->submitForm(['subticket_parent' => '1']);
+
+        $this->assertStringContainsString(
+            '<input type="hidden" name="subticket_parent" value="1">',
+            $this->createHandler()->addParentField(self::FORM)
         );
+    }
+
+    public function testPagesWithoutTheFormStayUnchanged(): void
+    {
         $_SERVER['SCRIPT_NAME'] = '/scp/tickets.php';
         $_SERVER['REQUEST_METHOD'] = 'GET';
         $_GET = ['a' => 'open', 'subticket_parent' => '1'];
-        $handler->storeParentFromUrl();
 
-        // The form is sent to tickets.php?a=open without the parameter
-        $_SERVER['REQUEST_METHOD'] = 'POST';
-        $_GET = ['a' => 'open'];
-        $handler->storeParentFromUrl();
-        $this->assertSame(1, $_SESSION['subticket_parent']);
+        $this->assertSame('<p>Queue</p>', $this->createHandler()->addParentField('<p>Queue</p>'));
+    }
 
+    public function testAbandonedFormDoesNotAffectTheNextTicket(): void
+    {
+        $_SERVER['SCRIPT_NAME'] = '/scp/tickets.php';
         $_SERVER['REQUEST_METHOD'] = 'GET';
-        $handler->storeParentFromUrl();
-        $this->assertArrayNotHasKey('subticket_parent', $_SESSION);
+        $_GET = ['a' => 'open', 'subticket_parent' => '1'];
+        $this->plugin->bootstrap();
+        ob_end_clean();
+        \SubticketManager\Config\ConfigCache::resetInstance();
+
+        // A plain form that was open in another tab
+        $this->submitForm([]);
+        $this->mockLinkQueries();
+        $this->plugin->onTicketCreated($GLOBALS['__test_tickets'][2]);
+        $this->assertSame([], get_test_db_queries());
+
+        // The subticket form is still valid afterwards
+        $this->submitForm(['subticket_parent' => '1']);
+        $this->plugin->onTicketCreated($GLOBALS['__test_tickets'][2]);
+        $this->assertSame(1, $this->updateCount());
+    }
+
+    public function testOnlyTheFirstTicketOfARequestIsLinked(): void
+    {
+        $this->submitForm(['subticket_parent' => '1']);
+        $this->mockLinkQueries();
+        $this->plugin->onTicketCreated($GLOBALS['__test_tickets'][2]);
+        $queries = count(get_test_db_queries());
+        $this->plugin->onTicketCreated($GLOBALS['__test_tickets'][2]);
+
+        $this->assertCount($queries, get_test_db_queries());
+    }
+
+    /**
+     * @dataProvider otherRequestProvider
+     * @param array<string, mixed> $fields
+     */
+    public function testOtherRequestsLinkNothing(string $script, array $fields): void
+    {
+        $this->submitForm($fields + ['subticket_parent' => '1'], $script);
+        $this->plugin->onTicketCreated($GLOBALS['__test_tickets'][2]);
+
+        $this->assertSame([], get_test_db_queries());
+    }
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    public function otherRequestProvider(): array
+    {
+        return [
+            'client form' => ['/open.php', []],
+            'other staff page' => ['/scp/ajax.php', []],
+            'other action' => ['/scp/tickets.php', ['a' => 'mass_process']],
+            'no ticket creation' => ['/scp/tickets.php', ['do' => 'update']],
+            'invalid parent' => ['/scp/tickets.php', ['subticket_parent' => ['1']]],
+        ];
     }
 
     /**
@@ -402,7 +490,7 @@ class TicketAccessTest extends TestCase
     public function testNewTicketIsNotLinkedWithoutLinkPermission(?\Staff $staff, int $parent, int $child): void
     {
         $GLOBALS['thisstaff'] = $staff;
-        $_SESSION['subticket_parent'] = $parent;
+        $this->submitForm(['subticket_parent' => (string)$parent]);
         $this->mockQueries([true, true, true, true]);
         $this->plugin->onTicketCreated($GLOBALS['__test_tickets'][$child]);
 
@@ -425,22 +513,19 @@ class TicketAccessTest extends TestCase
 
     public function testNewTicketIsLinkedToAccessibleParent(): void
     {
-        $_SESSION['subticket_parent'] = 1;
-        $limits = [[['state' => 'open']], [], [], []];
-        $this->mockQueries(array_merge($limits, [[['ticket_id' => 2]], [['ticket_id' => 1]], [], true]));
+        $this->submitForm(['subticket_parent' => '1']);
+        $this->mockLinkQueries();
         $this->plugin->onTicketCreated($GLOBALS['__test_tickets'][2]);
 
         $this->assertSame(1, $this->updateCount());
-        $this->assertArrayNotHasKey('subticket_parent', $_SESSION);
     }
 
     public function testNewTicketIsNotLinkedWithoutAccessToTheParent(): void
     {
-        $_SESSION['subticket_parent'] = 8;
+        $this->submitForm(['subticket_parent' => '8']);
         $this->mockQueries([true, true, true, true]);
         $this->plugin->onTicketCreated($GLOBALS['__test_tickets'][2]);
 
         $this->assertSame([], get_test_db_queries());
-        $this->assertArrayNotHasKey('subticket_parent', $_SESSION);
     }
 }

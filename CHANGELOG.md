@@ -41,7 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Only the ticket created from the Create Subticket form is linked. An abandoned form no longer links the next ticket, and several forms can be open at the same time (#18)
 
 ### Security
-- Nothing yet
+- `SECURITY.md` describes how to report a vulnerability privately (#28)
 
 ## [2.1.1] - 2026-12-23
 

@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Removed
-- Nothing yet
+- The unused `create` action of `scp/ajax-subticket.php`, which failed if the parent ticket had a due date (#33)
 
 ### Fixed
 - The queue indicator script no longer precedes the doctype, so osTicket's dialogs open in the visible area again (#17)
@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The overview page is in English like the rest of the plugin
 - Printing a ticket sends a valid PDF again
 - The client portal no longer loads the queue indicator script
+- Links that would close a loop are refused in ticket chains of any length (#19)
 
 ### Security
 - Nothing yet

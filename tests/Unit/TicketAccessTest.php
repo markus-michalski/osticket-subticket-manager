@@ -56,7 +56,6 @@ class TicketAccessTest extends TestCase
         $GLOBALS['__test_csrf_token'] = null;
         $GLOBALS['__test_staff_permission'] = false;
         $GLOBALS['thisstaff'] = new \Staff();
-        unset($GLOBALS['__test_ticket_api_result']);
         reset_test_db_queries();
         parent::tearDown();
     }
@@ -288,41 +287,6 @@ class TicketAccessTest extends TestCase
         $this->assertFalse($this->controller->linkExistingTicket(2, '100001', 'token')['success']);
         $this->assertFalse($this->controller->unlinkTicket(2, 'token')['success']);
         $this->assertSame([], get_test_db_queries());
-    }
-
-    // --- create -------------------------------------------------------------
-
-    /**
-     * @dataProvider deniedCreateProvider
-     * @param array<int, int> $depts
-     * @param array<int, mixed> $perms
-     */
-    public function testCreateIsRefusedWithoutAccess(array $depts, array $perms, int $parent, int $dept): void
-    {
-        $GLOBALS['thisstaff'] = new \Staff($depts, $perms);
-        $GLOBALS['__test_ticket_api_result'] = ['success' => true, 'ticket_id' => 2, 'ticket_number' => 'X'];
-
-        $response = $this->controller->createSubticket($parent, 'Subject', $dept, 'Message', 'token');
-
-        $this->assertFalse($response['success']);
-        $this->assertSame([], get_test_db_queries());
-    }
-
-    /**
-     * @return array<string, array<int, mixed>>
-     */
-    public function deniedCreateProvider(): array
-    {
-        $all = ['ticket.link', 'ticket.create'];
-
-        return [
-            'parent in other department' => [[1], $all, 8, 1],
-            'target in other department' => [[1], $all, 1, 2],
-            'unknown target department' => [[1], $all, 1, 950],
-            'no create permission' => [[1], ['ticket.link'], 1, 1],
-            'no link permission' => [[1], ['ticket.create'], 1, 1],
-            'no link permission in target' => [[1, 2], [1 => $all, 2 => ['ticket.create']], 1, 2],
-        ];
     }
 
     // --- panel --------------------------------------------------------------

@@ -63,6 +63,14 @@ $plugin = new SubticketPlugin();
 
 $controller = new SubticketController($plugin);
 
+// Http::response() of osTicket 1.18.0 does not know 429 and sends 500 instead
+$sendSubticketResult = static function (array $result) use ($controller): void {
+    http_response_code($controller->getHttpStatus());
+    header('Content-Type: application/json; charset=UTF-8');
+    echo json_encode($result);
+    exit;
+};
+
 // Get action
 $action = $_REQUEST['action'] ?? '';
 
@@ -76,7 +84,7 @@ try {
                 Http::response(400, json_encode(array('error' => 'Missing ticket ID')));
             }
             $result = $controller->getChildren($tid);
-            Http::response(200, json_encode($result), 'application/json');
+            $sendSubticketResult($result);
             break;
 
         case 'link':
@@ -86,7 +94,7 @@ try {
             $csrfToken = $_POST['__CSRFToken__'] ?? $_POST['csrf_token'] ?? null;
 
             $result = $controller->linkExistingTicket($childId, $parentId, $csrfToken);
-            Http::response(200, json_encode($result), 'application/json');
+            $sendSubticketResult($result);
             break;
 
         case 'unlink':
@@ -95,14 +103,14 @@ try {
             $csrfToken = $_POST['__CSRFToken__'] ?? $_POST['csrf_token'] ?? null;
 
             $result = $controller->unlinkTicket($childId, $csrfToken);
-            Http::response(200, json_encode($result), 'application/json');
+            $sendSubticketResult($result);
             break;
 
         case 'batch_parent_status':
             // GET /scp/ajax-subticket.php?action=batch_parent_status&ticket_ids=1,2,3
             $ticketIds = $_GET['ticket_ids'] ?? '';
             $result = $controller->getBatchParentStatus($ticketIds);
-            Http::response(200, json_encode($result), 'application/json');
+            $sendSubticketResult($result);
             break;
 
         default:

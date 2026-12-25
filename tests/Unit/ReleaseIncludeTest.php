@@ -7,7 +7,8 @@ namespace SubticketManager\Tests\Unit;
 use PHPUnit\Framework\TestCase;
 
 /**
- * .releaseinclude lists the files of the release package one by one
+ * The release package: .releaseinclude lists its files one by one, plugin.php
+ * describes it to osTicket
  *
  * @coversNothing
  */
@@ -35,6 +36,17 @@ class ReleaseIncludeTest extends TestCase
                 $this->assertFileExists(self::ROOT . $path);
             }
         }
+    }
+
+    public function testTheAutoloaderIsListed(): void
+    {
+        $this->assertContains('vendor/autoload.php', $this->listed());
+        $this->assertContains('vendor/composer/', $this->listed());
+    }
+
+    public function testThePluginRequiresOsTicket118(): void
+    {
+        $this->assertSame('1.18', (include self::ROOT . 'plugin.php')['ost_version']);
     }
 
     public function testEveryFileOfThePluginIsListed(): void

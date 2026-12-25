@@ -95,12 +95,15 @@ final class BrowserSmokeTest extends SmokeTestCase
 
     public function testTheQueueMarksParentTickets(): void
     {
-        [$parentId, $childId] = self::linkedTickets();
-        $marker = 'jQuery(\'table.queue a[href*="tickets.php?id=%d"]\').closest("tr").find(".parent-indicator small")';
+        [$parentId] = self::linkedTickets();
+        // osTicket leaves linked children out of the queue
+        $otherId = self::ticket(self::number());
+        $row = 'jQuery(\'table.queue a[href*="tickets.php?id=%d"]\').closest("tr")';
+        $marker = $row . '.find(".parent-indicator small")';
 
         $this->browser->open('/scp/tickets.php');
         $this->browser->waitFor('window.jQuery && ' . sprintf($marker, $parentId) . '.text() === "1"');
-        $this->browser->waitFor(sprintf($marker, $childId) . '.length === 0');
+        $this->browser->waitFor(sprintf("$row.length === 1 && $marker.length === 0", $otherId, $otherId));
         $this->addToAssertionCount(1);
     }
 

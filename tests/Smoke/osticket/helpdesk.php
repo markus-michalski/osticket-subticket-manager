@@ -11,6 +11,7 @@
  *   agents                 create the agents and the second department
  *   ticket DEPT NUMBER     create a ticket in the department "support" or
  *                          "other" and give it the number
+ *   close NUMBER           close the ticket
  *   merge PARENT CHILD     merge the ticket with the number CHILD into PARENT
  *   queue-counts AGENT ID...  subtickets the queue column counts for the agent
  */
@@ -122,6 +123,14 @@ switch ($action) {
             fail('Number not saved');
         }
         $result = (int)$ticket->getId();
+        break;
+
+    case 'close':
+        $ticket = Ticket::lookupByNumber($arguments[0]);
+        $ticket->status_id = TicketStatus::objects()->filter(['state' => 'closed'])->first()->getId();
+        if (!$ticket->save()) {
+            fail('Ticket not closed');
+        }
         break;
 
     case 'merge':

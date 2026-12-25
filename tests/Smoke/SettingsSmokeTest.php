@@ -60,6 +60,22 @@ final class SettingsSmokeTest extends SmokeTestCase
         $this->assertNull(self::parentOf($lowestId));
     }
 
+    public function testAClosedParentIsRefusedUnlessTheOptionIsOff(): void
+    {
+        $parent = self::number();
+        $parentId = self::ticket($parent);
+        self::helpdesk('close', $parent);
+        $childId = self::ticket(self::number());
+
+        self::saveSettings('3', '50', self::CHECKED);
+        $this->assertSame('The parent ticket is not open', self::link('linker', $childId, $parent)->result()['message']);
+        $this->assertNull(self::parentOf($childId));
+
+        self::saveSettings('3', '50', ['allow_nested_subtickets']);
+        $this->assertTrue(self::link('linker', $childId, $parent)->result()['success']);
+        $this->assertSame($parentId, self::parentOf($childId));
+    }
+
     public function testAnInvalidLimitIsNotSaved(): void
     {
         $page = self::saveSettings('3', '1001', self::CHECKED);

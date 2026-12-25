@@ -94,9 +94,17 @@ final class DatabaseService
     {
         db_query("DROP TABLE IF EXISTS `ost_ticket_progress`");
         db_query("DROP TABLE IF EXISTS `ost_ticket_hierarchy_metadata`");
-        db_query("ALTER TABLE `ost_ticket` DROP COLUMN IF EXISTS `version`");
-        db_query("DROP INDEX IF EXISTS `idx_ticket_pid` ON `ost_ticket`");
-        db_query("DROP INDEX IF EXISTS `idx_ticket_hierarchy` ON `ost_ticket`");
+
+        // MySQL has no IF EXISTS for columns and indexes, only MariaDB does
+        if ($this->columnExists('ost_ticket', 'version')) {
+            db_query("ALTER TABLE `ost_ticket` DROP COLUMN `version`");
+        }
+
+        foreach (['idx_ticket_pid', 'idx_ticket_hierarchy'] as $index) {
+            if ($this->indexExists('ost_ticket', $index)) {
+                db_query("DROP INDEX `$index` ON `ost_ticket`");
+            }
+        }
     }
 
     /**

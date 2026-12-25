@@ -57,6 +57,8 @@ final class PanelRenderer
 
     /**
      * Render the panel HTML structure
+     *
+     * @param array<int, string> $mergeRoles See HierarchyService::getMergeRoles()
      */
     private function renderPanel(
         int $ticketId,
@@ -101,6 +103,8 @@ HTML;
 
     /**
      * Render the parent section
+     *
+     * @param array<int, string> $mergeRoles See HierarchyService::getMergeRoles()
      */
     private function renderParentSection(int $ticketId, ?array $parent, array $mergeRoles): string
     {
@@ -142,6 +146,8 @@ HTML;
 
     /**
      * Render the children section
+     *
+     * @param array<int, string> $mergeRoles See HierarchyService::getMergeRoles()
      */
     private function renderChildrenSection(int $ticketId, array $children, array $mergeRoles): string
     {
@@ -166,6 +172,8 @@ HTML;
 
     /**
      * Render a single child item
+     *
+     * @param array<int, string> $mergeRoles See HierarchyService::getMergeRoles()
      */
     private function renderChildItem(int $parentTicketId, array $child, array $mergeRoles): string
     {

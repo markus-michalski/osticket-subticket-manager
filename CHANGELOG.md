@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 - The unused `create` action of `scp/ajax-subticket.php`, which failed if the parent ticket had a due date (#33)
+- The method `SubticketPlugin::getPluginUrl()`, the scripts are no longer loaded from the plugin folder
 
 ### Fixed
 - The queue indicator script no longer precedes the doctype, so osTicket's dialogs open in the visible area again (#17)
@@ -31,10 +32,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Printing a ticket sends a valid PDF again
 - The client portal no longer loads the queue indicator script
 - Links that would close a loop are refused in ticket chains of any length (#19)
-- The panel buttons and queue icons work on a default Apache setup. Both scripts are now deployed to `scp/` and loaded from there (#14)
+- The panel buttons and queue icons work on a default Apache setup. Both scripts are now deployed to `scp/` and loaded from there, so the web server needs write access to `scp/`. If you copy the files by hand, also copy `js/subticket-panel.js` to `scp/subticket-panel.js` and `js/queue-indicator.js` to `scp/subticket-queue-indicator.js` (#14)
+- Changed plugin files are deployed to `scp/` even if the version stays the same, for example after `git pull`
 - When the request limit is reached, `scp/ajax-subticket.php` answers with HTTP status 429 and an empty `data` field, and the panel shows the reason (#22)
 - Tickets merged into another one can no longer be unlinked, they lost their messages (#16)
-- Merged tickets can no longer be linked to another ticket, neither as subticket nor as parent. This includes tickets that were unlinked from a merge earlier (#31)
+- Merged tickets can no longer be linked to another ticket, neither as subticket nor as parent. This includes tickets that were unlinked from a merge earlier. To bring back their messages, set `ticket_pid` of the ticket to the original parent in the database. Its ID is stored as `ticket_id` in the column `extra` of the ticket's row in the `thread` table (`object_type` `C`) (#31)
+- `linkTicket()` and `unlinkTicket()` return `false` for merged tickets, also when another plugin calls them (#16, #31)
 - Only the ticket created from the Create Subticket form is linked. An abandoned form no longer links the next ticket, and several forms can be open at the same time (#18)
 
 ### Security

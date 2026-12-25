@@ -127,9 +127,9 @@ class QueueIndicatorHeadInjectionTest extends TestCase
 
         $_SERVER['HTTP_X_PJAX'] = 'true';
         try {
-            $plugin->injectQueueIndicatorScript('x', PHP_OUTPUT_HANDLER_START | PHP_OUTPUT_HANDLER_CLEAN);
-            $first = $plugin->injectQueueIndicatorScript('a', PHP_OUTPUT_HANDLER_FLUSH);
-            $last = $plugin->injectQueueIndicatorScript('b', PHP_OUTPUT_HANDLER_FINAL);
+            $plugin->filterStaffPage('x', PHP_OUTPUT_HANDLER_START | PHP_OUTPUT_HANDLER_CLEAN);
+            $first = $plugin->filterStaffPage('a', PHP_OUTPUT_HANDLER_FLUSH);
+            $last = $plugin->filterStaffPage('b', PHP_OUTPUT_HANDLER_FINAL);
         } finally {
             unset($_SERVER['HTTP_X_PJAX']);
         }

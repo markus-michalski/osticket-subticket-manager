@@ -87,12 +87,12 @@ class ConfigurationTest extends TestCase
         ConfigCache::getInstance()->populate($config);
         $this->mockHierarchy($state, $siblings, $above, $below);
 
-        $violation = $this->plugin->getLimitViolation(2, 1);
+        $refusal = $this->plugin->getLinkRefusal(2, 1);
 
         if ($message === null) {
-            $this->assertNull($violation);
+            $this->assertNull($refusal);
         } else {
-            $this->assertStringContainsString($message, (string)$violation);
+            $this->assertStringContainsString($message, (string)$refusal);
         }
     }
 

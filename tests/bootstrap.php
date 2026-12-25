@@ -15,7 +15,9 @@ define('PHPUNIT_RUNNING', true);
 
 // Define osTicket paths (mock for testing)
 define('OSTSCPINC', dirname(__DIR__) . '/tests/mocks/');
-define('INCLUDE_DIR', OSTSCPINC);
+if (!defined('INCLUDE_DIR')) {
+    define('INCLUDE_DIR', OSTSCPINC);
+}
 define('OSTADMININC', true); // Required for some osTicket functionality
 
 // Load Composer autoloader

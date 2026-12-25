@@ -238,7 +238,7 @@ final class HierarchyService
      * @param int $parentId Parent ticket ID
      * @return string|null Reason for the agent, null if the link is allowed
      */
-    public function getLimitViolation(int $childId, int $parentId): ?string
+    public function getLinkRefusal(int $childId, int $parentId): ?string
     {
         if ($this->getMergeRoles([$childId, $parentId])) {
             return 'Merged tickets cannot be linked';

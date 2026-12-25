@@ -63,7 +63,7 @@ $plugin = new SubticketPlugin();
 
 $controller = new SubticketController($plugin);
 
-// Http::response() of osTicket 1.18.0 does not know 429 and sends 500 instead
+// Http::response() does not know 429 before osTicket 1.18.5 and sends 500 instead
 $sendSubticketResult = static function (array $result) use ($controller): void {
     http_response_code($controller->getHttpStatus());
     header('Content-Type: application/json; charset=UTF-8');

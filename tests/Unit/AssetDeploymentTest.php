@@ -114,6 +114,53 @@ class AssetDeploymentTest extends TestCase
         return $cases;
     }
 
+    public function testOneFailedCopyDoesNotStopTheOthers(): void
+    {
+        mkdir($this->scpDir . '/subtickets.php');
+
+        $errors = [];
+        $result = $this->deployer->deployAll($errors);
+        rmdir($this->scpDir . '/subtickets.php');
+
+        $this->assertFalse($result);
+        $this->assertSame(['Failed to deploy file to scp/subtickets.php'], $errors);
+        $this->assertSame(
+            ['ajax-subticket.php', 'subticket-panel.js', 'subticket-queue-indicator.js'],
+            $this->filesInScp()
+        );
+    }
+
+    /**
+     * Git installations change files without a new version
+     *
+     * @dataProvider changedCopyProvider
+     */
+    public function testChangedSourceIsDeployedAgain(string $copy, int $age, bool $expected): void
+    {
+        $this->deploy();
+        $source = dirname(__DIR__, 2) . '/js/subticket-panel.js';
+        $target = $this->scpDir . '/subticket-panel.js';
+        if ($copy !== '') {
+            file_put_contents($target, $copy);
+        }
+        touch($target, filemtime($source) - $age);
+        clearstatcache();
+
+        $this->assertSame($expected, $this->deployer->isDeploymentNeeded('1.0.0'));
+    }
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    public function changedCopyProvider(): array
+    {
+        return [
+            'older copy with other content' => ['old', 60, true],
+            'older copy with the same content' => ['', 60, false],
+            'newer copy, changed by the administrator' => ['own', -60, false],
+        ];
+    }
+
     public function testScriptUrlsPointToTheDeployedCopies(): void
     {
         $this->deploy();

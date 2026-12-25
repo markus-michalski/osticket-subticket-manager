@@ -43,6 +43,7 @@ This plugin makes osTicket's hidden parent/child infrastructure **actually usabl
 - PHP **7.4+** (recommended: PHP 8.1+)
 - jQuery (included in osTicket)
 - MariaDB **10.3+** or MySQL **5.7+**
+- Write access for the web server to osTicket's `scp/` directory
 
 ## Installation
 
@@ -100,7 +101,7 @@ The plugin needs the autoloader Composer creates. The release ZIP already contai
 
 Or from the parent ticket:
 1. Open the parent ticket
-2. In the **Child Tickets** list, click **Unlink** next to any child
+2. In the **Child Tickets** list, click **Unlink** next to a child (not offered for tickets merged by osTicket)
 3. Confirm the action
 
 ### Visual Indicators
@@ -125,7 +126,7 @@ The defaults work out of the box. To change them, open the plugin under **Admin 
 | Allow Nested Subtickets | on | When off, a subticket cannot have subtickets of its own |
 | Remove Data on Uninstall | off | Deletes the plugin's tables, column and indexes on uninstall |
 
-The limits apply when an agent links or creates a subticket. Existing links stay as they are, and links made by other plugins are not limited.
+The limits apply when an agent links or creates a subticket. Existing links stay as they are, and links made by other plugins are not limited. Tickets merged by osTicket can never be linked.
 
 ## Troubleshooting
 

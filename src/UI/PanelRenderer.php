@@ -16,11 +16,17 @@ namespace SubticketManager\UI;
  */
 final class PanelRenderer
 {
-    private string $pluginUrl;
+    private string $scpUrl;
+    private string $scpDir;
 
-    public function __construct(string $pluginUrl)
+    /**
+     * @param string $scpUrl URL path of osTicket's scp/ directory
+     * @param string $scpDir The same directory in the file system
+     */
+    public function __construct(string $scpUrl, string $scpDir)
     {
-        $this->pluginUrl = rtrim($pluginUrl, '/');
+        $this->scpUrl = rtrim($scpUrl, '/');
+        $this->scpDir = rtrim($scpDir, '/');
     }
 
     /**
@@ -296,13 +302,19 @@ CSS;
     }
 
     /**
+     * URL of a deployed script, changes whenever the script is deployed again
+     */
+    private function getScriptUrl(string $file): string
+    {
+        return $this->scpUrl . '/' . $file . '?v=' . (int)@filemtime($this->scpDir . '/' . $file);
+    }
+
+    /**
      * Get JavaScript for loading the panel script
      */
     public function getJavaScript(): string
     {
-        // Browsers load the script again after an update
-        $modified = (int)@filemtime(dirname(__DIR__, 2) . '/js/subticket-panel.js');
-        $jsUrl = $this->pluginUrl . '/js/subticket-panel.js?v=' . $modified;
+        $jsUrl = $this->getScriptUrl('subticket-panel.js');
 
         return <<<JS
 <script>
@@ -332,7 +344,7 @@ JS;
      */
     public function getQueueIndicatorJavaScript(): string
     {
-        $jsUrl = $this->pluginUrl . '/js/queue-indicator.js';
+        $jsUrl = $this->getScriptUrl('subticket-queue-indicator.js');
 
         return <<<JS
 <script>
@@ -349,7 +361,7 @@ JS;
     script.src = '$jsUrl';
     script.async = false;
     script.onerror = function() {
-        console.error('[SubticketManager] Failed to load queue-indicator.js');
+        console.error('[SubticketManager] Failed to load subticket-queue-indicator.js');
     };
     document.head.appendChild(script);
 })();

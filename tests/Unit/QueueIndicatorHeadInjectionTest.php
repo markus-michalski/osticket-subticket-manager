@@ -65,7 +65,8 @@ class QueueIndicatorHeadInjectionTest extends TestCase
 
         $this->assertSame(0, strpos($result, '<!DOCTYPE html>'));
         $this->assertSame(1, substr_count($result, '<script>'), 'Loader must be injected exactly once');
-        $this->assertLessThan(strpos($result, '</head>'), strpos($result, 'queue-indicator.js'));
+        $this->assertStringContainsString("'/scp/subticket-queue-indicator.js?v=", $result);
+        $this->assertLessThan(strpos($result, '</head>'), strpos($result, "'/scp/subticket-queue-indicator.js?v="));
     }
 
     public function testOtherContentTypesStayUnchanged()
@@ -143,7 +144,7 @@ class QueueIndicatorHeadInjectionTest extends TestCase
     {
         $handler = new SubticketManager\Signal\TicketEventHandler(
             new SubticketManager\Hierarchy\HierarchyService(),
-            new PanelRenderer('/plugin')
+            new PanelRenderer('/scp', __DIR__)
         );
 
         $this->assertSame($expected, $handler->acceptsQueueIndicator($headers));

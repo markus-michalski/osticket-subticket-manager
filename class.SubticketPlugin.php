@@ -156,7 +156,7 @@ class SubticketPlugin extends Plugin
         // Store subticket parent from URL (with validation)
         $this->eventHandler->storeParentFromUrl();
 
-        // Auto-deploy files if version changed
+        // Auto-deploy files if version changed or files are missing
         $this->checkAndAutoDeployFiles();
 
         // Initialize database tables
@@ -183,12 +183,12 @@ class SubticketPlugin extends Plugin
     private function initializeServices(): void
     {
         $scpDir = defined('INCLUDE_DIR') ? INCLUDE_DIR . '../scp' : __DIR__ . '/tests/mocks/scp';
-        $pluginUrl = $this->getPluginUrl();
+        $scpUrl = (defined('ROOT_PATH') ? ROOT_PATH : '/') . 'scp/';
 
         $this->assetDeployer = new AssetDeployer(__DIR__, $scpDir);
         $this->databaseService = new DatabaseService();
         $this->hierarchyService = new HierarchyService();
-        $this->panelRenderer = new PanelRenderer($pluginUrl);
+        $this->panelRenderer = new PanelRenderer($scpUrl, $scpDir);
         $this->eventHandler = new TicketEventHandler(
             $this->hierarchyService,
             $this->panelRenderer
@@ -358,7 +358,7 @@ class SubticketPlugin extends Plugin
             return;
         }
 
-        subticket_log('Auto-deploying files', "Version changed to $currentVersion");
+        subticket_log('Auto-deploying files', "Version $currentVersion");
 
         $errors = [];
         if ($this->assetDeployer->deployAll($errors)) {
@@ -552,17 +552,6 @@ class SubticketPlugin extends Plugin
         }
 
         return '';
-    }
-
-    /**
-     * Get plugin base URL
-     */
-    public function getPluginUrl(): string
-    {
-        $pluginDir = basename(__DIR__);
-        $rootPath = defined('ROOT_PATH') ? ROOT_PATH : '/';
-
-        return $rootPath . 'include/plugins/' . $pluginDir;
     }
 
     /**

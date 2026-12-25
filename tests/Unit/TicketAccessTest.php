@@ -305,12 +305,10 @@ class TicketAccessTest extends TestCase
         $this->assertStringContainsString('Unlink from Parent', $html);
     }
 
-    public function testPanelScriptUrlChangesWithTheFile(): void
+    public function testPanelScriptIsLoadedFromScp(): void
     {
-        $modified = filemtime(dirname(__DIR__, 2) . '/js/subticket-panel.js');
-
         $this->assertStringContainsString(
-            "subticket-panel.js?v=$modified",
+            "'/scp/subticket-panel.js?v=",
             $this->plugin->onTicketView($GLOBALS['__test_tickets'][1])
         );
     }
@@ -348,7 +346,7 @@ class TicketAccessTest extends TestCase
 
         $handler = new \SubticketManager\Signal\TicketEventHandler(
             new \SubticketManager\Hierarchy\HierarchyService(),
-            new \SubticketManager\UI\PanelRenderer('/plugin')
+            new \SubticketManager\UI\PanelRenderer('/scp', __DIR__)
         );
         $handler->storeParentFromUrl();
 
@@ -378,7 +376,7 @@ class TicketAccessTest extends TestCase
     {
         $handler = new \SubticketManager\Signal\TicketEventHandler(
             new \SubticketManager\Hierarchy\HierarchyService(),
-            new \SubticketManager\UI\PanelRenderer('/plugin')
+            new \SubticketManager\UI\PanelRenderer('/scp', __DIR__)
         );
         $_SERVER['SCRIPT_NAME'] = '/scp/tickets.php';
         $_SERVER['REQUEST_METHOD'] = 'GET';

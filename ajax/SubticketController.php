@@ -200,10 +200,15 @@ class SubticketController {
             return $this->errorResponse(self::ACCESS_DENIED);
         }
 
-        // 4. Execute unlinkTicket operation
+        // 4. A merged ticket would lose its messages
+        if ($this->plugin->isMergedChild($childId)) {
+            return $this->errorResponse('Merged tickets cannot be unlinked');
+        }
+
+        // 5. Execute unlinkTicket operation
         $result = $this->plugin->unlinkTicket($childId);
 
-        // 5. Return response based on result
+        // 6. Return response based on result
         if ($result) {
             return $this->successResponse('Ticket successfully unlinked');
         } else {

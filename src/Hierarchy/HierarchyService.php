@@ -14,12 +14,16 @@ use SubticketManager\Config\ConfigCache;
  * - Getting parent/children
  * - Circular dependency detection
  * - Configured limits
+ * - Tickets merged by osTicket
  * - Ticket number to ID resolution
  *
  * @package SubticketManager
  */
 final class HierarchyService
 {
+    public const MERGE_PARENT = 'parent';
+    public const MERGE_CHILD = 'child';
+
     /**
      * Get all children for a parent ticket
      *
@@ -324,6 +328,45 @@ final class HierarchyService
     }
 
     /**
+     * Get the tickets osTicket has merged, with their role in the merge
+     *
+     * Linked tickets are not part of the result. Reads the flags only:
+     * Ticket::lookup() would cache a ticket that is still being created.
+     *
+     * @param array<int, int> $ticketIds
+     * @return array<int, string> Ticket ID => MERGE_PARENT or MERGE_CHILD
+     */
+    public function getMergeRoles(array $ticketIds): array
+    {
+        if (!$ticketIds) {
+            return [];
+        }
+
+        $rows = \Ticket::objects()
+            ->filter(['ticket_id__in' => $ticketIds])
+            ->values_flat('ticket_id', 'flags');
+
+        $roles = [];
+        foreach ($rows as [$ticketId, $flags]) {
+            if (\Ticket::getMergeTypeByFlag($flags) !== 'visual') {
+                $roles[(int)$ticketId] = \Ticket::isParentStatic($flags) ? self::MERGE_PARENT : self::MERGE_CHILD;
+            }
+        }
+
+        return $roles;
+    }
+
+    /**
+     * Check if osTicket has merged a ticket into another one
+     *
+     * The messages of such a ticket are shown through its parent only.
+     */
+    public function isMergedChild(int $ticketId): bool
+    {
+        return ($this->getMergeRoles([$ticketId])[$ticketId] ?? null) === self::MERGE_CHILD;
+    }
+
+    /**
      * Unlink a ticket from its parent
      *
      * @param int $childId Child ticket ID
@@ -333,6 +376,11 @@ final class HierarchyService
     {
         if ($childId < 1) {
             error_log('[SUBTICKET-PLUGIN] unlinkTicket failed: Invalid child ID');
+            return false;
+        }
+
+        if ($this->isMergedChild($childId)) {
+            error_log("[SUBTICKET-PLUGIN] unlinkTicket failed: Ticket is merged (child: $childId)");
             return false;
         }
 

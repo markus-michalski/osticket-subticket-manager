@@ -496,6 +496,18 @@ class SubticketPlugin extends Plugin
     }
 
     /**
+     * Check if osTicket has merged a ticket into another one
+     *
+     * @param int $ticketId
+     * @return bool
+     */
+    public function isMergedChild($ticketId): bool
+    {
+        $this->ensureServicesInitialized();
+        return $this->hierarchyService->isMergedChild((int)$ticketId);
+    }
+
+    /**
      * Unlink a ticket from its parent
      *
      * @param int $childId

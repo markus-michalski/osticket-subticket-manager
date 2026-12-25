@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Links that would close a loop are refused in ticket chains of any length (#19)
 - The panel buttons and queue icons work on a default Apache setup. Both scripts are now deployed to `scp/` and loaded from there (#14)
 - When the request limit is reached, `scp/ajax-subticket.php` answers with HTTP status 429 and an empty `data` field, and the panel shows the reason (#22)
+- Tickets merged into another one can no longer be unlinked, they lost their messages (#16)
 
 ### Security
 - Nothing yet

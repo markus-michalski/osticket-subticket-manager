@@ -82,10 +82,14 @@ final class TicketEventHandler
             return $this->accessGuard->canView($child['id']);
         }));
 
+        $mergeRoles = $this->hierarchyService->getMergeRoles(
+            array_merge([(int)$ticketId], array_column($children, 'id'))
+        );
+
         $this->log('Parent ticket', $parent ? 'found' : 'none');
         $this->log('Children count', (string)count($children));
 
-        $html = $this->panelRenderer->render($ticketId, $parent, $children, $csrfToken);
+        $html = $this->panelRenderer->render($ticketId, $parent, $children, $csrfToken, $mergeRoles);
         $this->log('Rendered HTML length', strlen($html) . ' bytes');
 
         return $html;

@@ -37,6 +37,7 @@ class SubticketControllerTest extends TestCase
         parent::setUp();
 
         // Reset global test query tracker
+        \SubticketManager\Config\ConfigCache::resetInstance();
         reset_test_db_queries();
 
         // Create plugin instance
@@ -436,11 +437,16 @@ class SubticketControllerTest extends TestCase
         // Mock successful link operation (plugin->linkTicketByNumber returns true)
         // linkTicketByNumber needs:
         //   1. SELECT to convert parent number to ID (getTicketIdByNumber)
-        //   2. SELECT to validate child exists
-        //   3. SELECT to validate parent exists
-        //   4. UPDATE to link tickets
+        //   2. SELECTs to check the limits (parent open, siblings, levels above and below)
+        //   3. SELECT to validate child exists
+        //   4. SELECT to validate parent exists
+        //   5. UPDATE to link tickets
         $this->mockMultipleDbQueries(array(
             array(array('ticket_id' => 1)), // Parent number -> ID conversion
+            array(array('state' => 'open')), // Parent is open
+            array(), // No other children
+            array(array('ticket_pid' => null)), // Parent has no parent
+            array(), // Child has no children
             array(array('ticket_id' => 2)), // Child exists
             array(array('ticket_id' => 1)), // Parent exists
             true // UPDATE succeeds
@@ -623,6 +629,10 @@ class SubticketControllerTest extends TestCase
         // Plugin's linkTicket() checks existence with SELECT queries
         $this->mockMultipleDbQueries(array(
             array(array('ticket_id' => 1)), // Parent number -> ID conversion
+            array(array('state' => 'open')), // Parent is open
+            array(), // No other children
+            array(array('ticket_pid' => null)), // Parent has no parent
+            array(), // Child has no children
             array(), // Child doesn't exist (empty result)
             array(array('ticket_id' => 1)) // Parent exists (not reached if child check fails first)
         ));

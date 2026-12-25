@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace SubticketManager\Hierarchy;
 
+use SubticketManager\Config\ConfigCache;
+
 /**
  * HierarchyService - Manages ticket parent-child relationships
  *
@@ -11,6 +13,7 @@ namespace SubticketManager\Hierarchy;
  * - Linking/unlinking tickets
  * - Getting parent/children
  * - Circular dependency detection
+ * - Configured limits
  * - Ticket number to ID resolution
  *
  * @package SubticketManager
@@ -213,6 +216,111 @@ final class HierarchyService
 
         error_log('[SUBTICKET-PLUGIN] linkTicket failed: Database error');
         return false;
+    }
+
+    /**
+     * Check the configured limits for a new link
+     *
+     * Not part of linkTicket(), because other plugins call that method too.
+     *
+     * @param int $childId Child ticket ID
+     * @param int $parentId Parent ticket ID
+     * @return string|null Reason for the agent, null if the link is allowed
+     */
+    public function getLimitViolation(int $childId, int $parentId): ?string
+    {
+        $config = ConfigCache::getInstance();
+
+        if ($config->get('require_parent_open', true) && !$this->isOpen($parentId)) {
+            return 'The parent ticket is not open';
+        }
+
+        $maxChildren = (int)$config->get('max_children', 50);
+        $siblings = array_diff($this->getChildIds([$parentId]), [$childId]);
+        if (count($siblings) >= $maxChildren) {
+            return "The parent ticket already has the maximum number of subtickets ($maxChildren)";
+        }
+
+        $nested = (bool)$config->get('allow_nested_subtickets', true);
+        $maxDepth = $nested ? (int)$config->get('max_depth', 3) : 1;
+        $depth = $this->countLevelsAbove($parentId, $maxDepth) + 1 + $this->countLevelsBelow($childId, $maxDepth);
+        if ($depth > $maxDepth) {
+            return $nested
+                ? "The link would exceed the maximum hierarchy depth ($maxDepth)"
+                : 'Subtickets cannot have subtickets of their own';
+        }
+
+        return null;
+    }
+
+    /**
+     * Count the parents above a ticket, up to one more than $limit
+     */
+    private function countLevelsAbove(int $ticketId, int $limit): int
+    {
+        for ($levels = 0; $levels <= $limit; $levels++) {
+            $ticketId_escaped = db_input($ticketId);
+            $row = db_fetch_array(db_query("SELECT ticket_pid FROM ost_ticket WHERE ticket_id = $ticketId_escaped"));
+
+            if (!$row || !$row['ticket_pid']) {
+                return $levels;
+            }
+
+            $ticketId = (int)$row['ticket_pid'];
+        }
+
+        return $levels;
+    }
+
+    /**
+     * Count the levels of subtickets below a ticket, up to one more than $limit
+     */
+    private function countLevelsBelow(int $ticketId, int $limit): int
+    {
+        $ids = [$ticketId];
+
+        for ($levels = 0; $levels <= $limit; $levels++) {
+            $ids = $this->getChildIds($ids);
+
+            if (!$ids) {
+                return $levels;
+            }
+        }
+
+        return $levels;
+    }
+
+    /**
+     * Get the IDs of all direct children of the given tickets
+     *
+     * @param array<int, int> $parentIds
+     * @return array<int, int>
+     */
+    private function getChildIds(array $parentIds): array
+    {
+        $idList = implode(',', array_map('intval', $parentIds));
+        $result = db_query("SELECT ticket_id FROM ost_ticket WHERE ticket_pid IN ($idList)");
+
+        $ids = [];
+        while ($row = db_fetch_array($result)) {
+            $ids[] = (int)$row['ticket_id'];
+        }
+
+        return $ids;
+    }
+
+    /**
+     * Check if a ticket has an open status
+     */
+    private function isOpen(int $ticketId): bool
+    {
+        $ticketId_escaped = db_input($ticketId);
+        $row = db_fetch_array(db_query("SELECT s.state
+                FROM ost_ticket t
+                INNER JOIN ost_ticket_status s ON t.status_id = s.id
+                WHERE t.ticket_id = $ticketId_escaped"));
+
+        return $row && $row['state'] === 'open';
     }
 
     /**

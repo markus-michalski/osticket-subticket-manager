@@ -11,7 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Changed
-- Nothing yet
+- The options for maximum depth, maximum children, open parents and nested subtickets take effect when an agent links or creates a subticket (#6)
+- Five options that never had an effect are gone: auto-close parent, notify on auto-close, cascade hold, cascade assignment, show subtickets in queue (#6)
+- Installations where the options were never set get the defaults (3 levels, 50 subtickets, parent must be open, nesting allowed). osTicket had stored them as empty and off
 
 ### Deprecated
 - Nothing yet

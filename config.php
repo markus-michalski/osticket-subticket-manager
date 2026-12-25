@@ -46,7 +46,7 @@ class SubticketPluginConfig extends PluginConfig
                 'configuration' => [
                     'size' => 10,
                     'length' => 5,
-                    'desc' => 'Maximum nesting level for subtickets (0-10, default: 3)'
+                    'desc' => 'Maximum number of levels below the topmost ticket (1-10, default: 3)'
                 ],
                 'default' => '3'
             ]),
@@ -57,52 +57,16 @@ class SubticketPluginConfig extends PluginConfig
                 'configuration' => [
                     'size' => 10,
                     'length' => 5,
-                    'desc' => 'Maximum number of subtickets allowed per parent (default: 50)'
+                    'desc' => 'Maximum number of subtickets allowed per parent (1-1000, default: 50)'
                 ],
                 'default' => '50'
-            ]),
-
-            'auto_close_parent' => new BooleanField([
-                'id' => 'auto_close_parent',
-                'label' => 'Auto-close Parent Ticket',
-                'configuration' => [
-                    'desc' => 'Automatically close parent ticket when all subtickets are closed'
-                ],
-                'default' => true
-            ]),
-
-            'cascade_hold' => new BooleanField([
-                'id' => 'cascade_hold',
-                'label' => 'Cascade Hold Status',
-                'configuration' => [
-                    'desc' => 'When parent is set to "On Hold", automatically hold all subtickets'
-                ],
-                'default' => true
-            ]),
-
-            'cascade_assignment' => new BooleanField([
-                'id' => 'cascade_assignment',
-                'label' => 'Cascade Assignment Changes',
-                'configuration' => [
-                    'desc' => 'When parent ticket is reassigned, automatically reassign all subtickets'
-                ],
-                'default' => false
-            ]),
-
-            'show_children_in_queue' => new BooleanField([
-                'id' => 'show_children_in_queue',
-                'label' => 'Show Subtickets in Queue',
-                'configuration' => [
-                    'desc' => 'Display subtickets in queue views (default: hide, show only parent)'
-                ],
-                'default' => false
             ]),
 
             'require_parent_open' => new BooleanField([
                 'id' => 'require_parent_open',
                 'label' => 'Require Parent Ticket to be Open',
                 'configuration' => [
-                    'desc' => 'Prevent creating subtickets when parent ticket is closed'
+                    'desc' => 'Prevent adding subtickets to a parent ticket that is not open'
                 ],
                 'default' => true
             ]),
@@ -112,15 +76,6 @@ class SubticketPluginConfig extends PluginConfig
                 'label' => 'Allow Nested Subtickets',
                 'configuration' => [
                     'desc' => 'Allow subtickets to have their own subtickets (child tickets can become parents)'
-                ],
-                'default' => true
-            ]),
-
-            'notify_on_auto_close' => new BooleanField([
-                'id' => 'notify_on_auto_close',
-                'label' => 'Notify on Auto-Close',
-                'configuration' => [
-                    'desc' => 'Send notification when parent ticket is automatically closed'
                 ],
                 'default' => true
             ]),
@@ -137,5 +92,88 @@ class SubticketPluginConfig extends PluginConfig
             // NOTE: Debug mode is currently controlled by SUBTICKET_DEBUG constant
             // in class.SubticketPlugin.php (line 12). UI config coming in future version.
         ];
+    }
+
+    /**
+     * Store a value and use it for the rest of the request
+     *
+     * osTicket's PluginConfig keeps returning the value it has loaded.
+     *
+     * @param string $key
+     * @param string $value
+     * @return string|null
+     */
+    function set($key, $value)
+    {
+        unset($this->_config[$key]);
+
+        return parent::set($key, $value);
+    }
+
+    /**
+     * Range and default of the numeric options
+     *
+     * @return array<string, array<int, int>> Option => [min, max, default]
+     */
+    public static function getLimits(): array
+    {
+        return [
+            'max_depth' => [1, 10, 3],
+            'max_children' => [1, 1000, 50],
+        ];
+    }
+
+    /**
+     * Default values of the limits in the form osTicket stores them
+     *
+     * @return array<string, string>
+     */
+    public static function getLimitDefaults(): array
+    {
+        $defaults = ['require_parent_open' => '1', 'allow_nested_subtickets' => '1'];
+
+        foreach (self::getLimits() as $key => [, , $default]) {
+            $defaults[$key] = (string)$default;
+        }
+
+        return $defaults;
+    }
+
+    /**
+     * Validate the numeric options before osTicket saves them
+     *
+     * An empty value means the default. Refusing it would keep the instance
+     * that osTicket stores during enable() disabled.
+     *
+     * @param array $config Submitted values
+     * @param array $errors Error messages
+     * @return bool True if the values may be saved
+     */
+    function pre_save(&$config, &$errors)
+    {
+        $labels = ['max_depth' => 'Maximum Hierarchy Depth', 'max_children' => 'Maximum Children per Parent'];
+        $messages = [];
+
+        foreach (self::getLimits() as $key => [$min, $max, $default]) {
+            $value = trim((string)($config[$key] ?? ''));
+
+            if ($value === '') {
+                $value = (string)$default;
+            }
+
+            if (!ctype_digit($value) || (int)$value < $min || (int)$value > $max) {
+                $messages[] = "$labels[$key]: enter a whole number from $min to $max.";
+                continue;
+            }
+
+            $config[$key] = (string)(int)$value;
+        }
+
+        // The only key osTicket displays on the instance page
+        if ($messages) {
+            $errors['err'] = implode(' ', $messages);
+        }
+
+        return empty($errors);
     }
 }

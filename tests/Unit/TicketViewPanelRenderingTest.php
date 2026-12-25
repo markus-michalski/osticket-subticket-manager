@@ -57,7 +57,7 @@ class TicketViewPanelRenderingTest extends TestCase
             array()  // getChildren() returns empty
         ));
 
-        $html = $this->plugin->onTicketView($ticket);
+        $html = $this->plugin->renderPanel($ticket);
 
         // Assert returns HTML string
         $this->assertIsString($html);
@@ -98,7 +98,7 @@ class TicketViewPanelRenderingTest extends TestCase
             array()
         ));
 
-        $html = $this->plugin->onTicketView($ticket);
+        $html = $this->plugin->renderPanel($ticket);
 
         // Assert parent section exists
         $this->assertStringContainsString('Parent Ticket', $html);
@@ -133,7 +133,7 @@ class TicketViewPanelRenderingTest extends TestCase
             array()  // getChildren() returns empty
         ));
 
-        $html = $this->plugin->onTicketView($ticket);
+        $html = $this->plugin->renderPanel($ticket);
 
         // Assert "no parent" message
         $this->assertStringContainsString('No parent ticket', $html);
@@ -183,7 +183,7 @@ class TicketViewPanelRenderingTest extends TestCase
             )
         ));
 
-        $html = $this->plugin->onTicketView($ticket);
+        $html = $this->plugin->renderPanel($ticket);
 
         // Assert children section exists
         $this->assertStringContainsString('Child Tickets', $html);
@@ -226,7 +226,7 @@ class TicketViewPanelRenderingTest extends TestCase
             array()  // getChildren() returns empty
         ));
 
-        $html = $this->plugin->onTicketView($ticket);
+        $html = $this->plugin->renderPanel($ticket);
 
         // Assert "no children" message
         $this->assertStringContainsString('No child tickets', $html);
@@ -258,7 +258,7 @@ class TicketViewPanelRenderingTest extends TestCase
             array()  // getChildren() returns empty
         ));
 
-        $html = $this->plugin->onTicketView($ticket);
+        $html = $this->plugin->renderPanel($ticket);
 
         // Assert osTicket styling classes exist
         $this->assertStringContainsString('section-break', $html,
@@ -289,7 +289,7 @@ class TicketViewPanelRenderingTest extends TestCase
             array()  // getChildren() returns empty
         ));
 
-        $html = $this->plugin->onTicketView($ticket);
+        $html = $this->plugin->renderPanel($ticket);
 
         // Assert data-ticket-id attribute exists with correct value
         $this->assertStringContainsString('data-ticket-id="42"', $html,
@@ -329,7 +329,7 @@ class TicketViewPanelRenderingTest extends TestCase
             )
         ));
 
-        $html = $this->plugin->onTicketView($ticket);
+        $html = $this->plugin->renderPanel($ticket);
 
         // Assert action buttons with data attributes (updated for more specific actions)
         $this->assertStringContainsString('data-action="link-parent"', $html,

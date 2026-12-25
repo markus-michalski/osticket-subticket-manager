@@ -18,6 +18,8 @@
 define('AJAX_REQUEST', 1);
 require('staff.inc.php');
 
+/** @var Staff|null $thisstaff Set by staff.inc.php */
+
 // Clean house
 ini_set('display_errors', '0');
 ini_set('display_startup_errors', '0');
@@ -33,8 +35,8 @@ if (!$thisstaff || !$thisstaff->isStaff()) {
 
 // Resolve plugin directory dynamically -- fixes hardcoded 'subticket-manager' dir name
 // (Issue #3: glob finds the plugin regardless of the installed directory name)
-$_pluginMatches = glob(INCLUDE_DIR . 'plugins/*/class.SubticketPlugin.php');
-if ($_pluginMatches === false || count($_pluginMatches) === 0) {
+$_pluginMatches = glob(INCLUDE_DIR . 'plugins/*/class.SubticketPlugin.php') ?: [];
+if (count($_pluginMatches) === 0) {
     Http::response(500, 'SubticketPlugin not found');
 }
 if (count($_pluginMatches) > 1) {
@@ -84,7 +86,6 @@ try {
                 Http::response(400, json_encode(array('error' => 'Missing ticket ID')));
             }
             $result = $controller->getChildren($tid);
-            $sendSubticketResult($result);
             break;
 
         case 'link':
@@ -94,7 +95,6 @@ try {
             $csrfToken = $_POST['__CSRFToken__'] ?? $_POST['csrf_token'] ?? null;
 
             $result = $controller->linkExistingTicket($childId, $parentId, $csrfToken);
-            $sendSubticketResult($result);
             break;
 
         case 'unlink':
@@ -103,19 +103,20 @@ try {
             $csrfToken = $_POST['__CSRFToken__'] ?? $_POST['csrf_token'] ?? null;
 
             $result = $controller->unlinkTicket($childId, $csrfToken);
-            $sendSubticketResult($result);
             break;
 
         case 'batch_parent_status':
             // GET /scp/ajax-subticket.php?action=batch_parent_status&ticket_ids=1,2,3
             $ticketIds = $_GET['ticket_ids'] ?? '';
             $result = $controller->getBatchParentStatus($ticketIds);
-            $sendSubticketResult($result);
             break;
 
         default:
             Http::response(400, json_encode(array('error' => 'Invalid action')));
+            exit;
     }
+
+    $sendSubticketResult($result);
 } catch (Exception $e) {
     error_log('[SUBTICKET-AJAX] Exception: ' . $e->getMessage());
     Http::response(500, json_encode(array('error' => $e->getMessage())));

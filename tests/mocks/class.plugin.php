@@ -1,7 +1,4 @@
 <?php
 /**
- * Mock Plugin base class for testing
- * This is loaded by class.SubticketPlugin.php
+ * Loaded by class.SubticketPlugin.php, the mock is in osticket.php
  */
-
-// This file intentionally empty - mock is loaded in bootstrap.php

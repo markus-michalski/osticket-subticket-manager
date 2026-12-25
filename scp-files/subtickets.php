@@ -8,6 +8,14 @@
 
 require('staff.inc.php');
 
+/**
+ * Set by staff.inc.php
+ *
+ * @var Staff|null $thisstaff
+ * @var StaffNav $nav
+ * @var osTicket $ost
+ */
+
 // Check staff permissions
 if (!$thisstaff || !$thisstaff->isStaff()) {
     Http::response(403, 'Access Denied');

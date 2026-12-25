@@ -1,0 +1,42 @@
+parameters:
+    level: 8
+    phpVersion:
+        min: 70400
+        max: 80599
+    paths:
+        - ajax
+        - class.SubticketPlugin.php
+        - config.php
+        - plugin.php
+        - queue-decoration.php
+        - scp-files
+        - src
+        - tests/Smoke
+    # osTicket's own classes, functions and constants, read (not run) from the
+    # release tests/phpstan/osticket-source.sh downloads. The unit tests are
+    # left out: they replace these classes with mocks of the same name.
+    scanDirectories:
+        - .osticket/upload/include
+    scanFiles:
+        - .osticket/upload/bootstrap.php
+        - .osticket/upload/setup/inc/class.installer.php
+    # osTicket's ORM models expose their table columns as magic properties
+    universalObjectCratesClasses:
+        - VerySimpleModel
+    stubFiles:
+        - tests/phpstan/osticket.stub
+    # Changed by hand for debugging, see class.SubticketPlugin.php
+    dynamicConstantNames:
+        - SUBTICKET_DEBUG
+    ignoreErrors:
+        # The files are copied to scp/, where osTicket's staff.inc.php is
+        -
+            identifier: require.fileNotFound
+            path: scp-files/*
+        # These run in the container of the smoke test, inside osTicket
+        -
+            identifier: require.fileNotFound
+            paths:
+                - tests/Smoke/mock-signatures.php
+                - tests/Smoke/osticket/*
+    tmpDir: .phpstan.cache

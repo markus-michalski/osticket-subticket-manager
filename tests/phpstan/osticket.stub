@@ -1,0 +1,14 @@
+<?php
+
+class SqlFunction
+{
+}
+
+/**
+ * SqlAggregate creates its functions with __callStatic()
+ *
+ * @method static SqlAggregate COUNT(mixed $expression, bool $distinct = false, mixed $constraint = false)
+ */
+class SqlAggregate extends SqlFunction
+{
+}

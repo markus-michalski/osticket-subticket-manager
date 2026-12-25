@@ -8,12 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Nothing yet
+- `SECURITY.md` describes how to report a vulnerability privately (#28)
 
 ### Changed
 - The options for maximum depth, maximum children, open parents and nested subtickets take effect when an agent links or creates a subticket (#6)
 - Five options that never had an effect are gone: auto-close parent, notify on auto-close, cascade hold, cascade assignment, show subtickets in queue (#6)
 - Installations where the options were never set get the defaults (3 levels, 50 subtickets, parent must be open, nesting allowed). osTicket had stored them as empty and off
+- osTicket refuses to install the plugin on versions before 1.18
 
 ### Deprecated
 - Nothing yet
@@ -21,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 - The unused `create` action of `scp/ajax-subticket.php`, which failed if the parent ticket had a due date (#33)
 - The method `SubticketPlugin::getPluginUrl()`, the scripts are no longer loaded from the plugin folder
+- The return value of `SubticketPlugin::onTicketView()`, which only prints the panel, and the methods `ConfigCache::resetInstance()` and `SubticketPluginConfig::translate()`. The plugin itself did not use them (#26, #27)
 
 ### Fixed
 - The queue indicator script no longer precedes the doctype, so osTicket's dialogs open in the visible area again (#17)

@@ -2,11 +2,6 @@
 
 declare(strict_types=1);
 
-// Only include osTicket classes if they exist (not in test environment)
-if (defined('INCLUDE_DIR') && file_exists(INCLUDE_DIR . 'class.plugin.php')) {
-    require_once INCLUDE_DIR . 'class.plugin.php';
-}
-
 /**
  * Subticket Manager Plugin Configuration
  *
@@ -15,27 +10,10 @@ if (defined('INCLUDE_DIR') && file_exists(INCLUDE_DIR . 'class.plugin.php')) {
 class SubticketPluginConfig extends PluginConfig
 {
     /**
-     * Translate strings (for i18n support)
-     *
-     * @param string $plugin Plugin identifier
-     * @return array Translation functions
-     */
-    static function translate($plugin = 'subticket-manager') {
-        if (!method_exists('Plugin', 'translate')) {
-            return [
-                function($x) { return $x; },
-                function($x, $y, $n) { return $n != 1 ? $y : $x; },
-            ];
-        }
-        /** @disregard P1013 (Plugin class may not exist in test environment) */
-        return Plugin::translate($plugin);
-    }
-
-    /**
      * Get configuration form options
      *
      * @disregard P1013 (Parent class PluginConfig not available in IDE context)
-     * @return array Configuration fields
+     * @return array<string, FormField> Configuration fields
      */
     function getOptions(): array
     {
@@ -145,8 +123,8 @@ class SubticketPluginConfig extends PluginConfig
      * An empty value means the default. Refusing it would keep the instance
      * that osTicket stores during enable() disabled.
      *
-     * @param array $config Submitted values
-     * @param array $errors Error messages
+     * @param array<string, mixed> $config Submitted values
+     * @param array<string, string> $errors Error messages
      * @return bool True if the values may be saved
      */
     function pre_save(&$config, &$errors)

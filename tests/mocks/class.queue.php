@@ -1,19 +1,8 @@
 <?php
 /**
- * Mock class.queue.php for PHPUnit tests
- *
- * Provides minimal mock of osTicket's Queue and QueueColumnAnnotation classes for testing
+ * Mock of osTicket's class.queue.php, as far as queue-decoration.php needs it
  */
 
-if (!class_exists('Queue')) {
-    class Queue {
-        // Minimal mock implementation
-    }
-}
-
-if (!class_exists('QueueColumnAnnotation')) {
-    abstract class QueueColumnAnnotation {
-        // Minimal mock implementation
-        abstract static function annotate($query, $name = false);
-    }
+abstract class QueueColumnAnnotation {
+    abstract static function annotate($query, $name);
 }

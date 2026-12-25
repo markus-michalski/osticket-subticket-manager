@@ -41,14 +41,6 @@ final class ConfigCache
     }
 
     /**
-     * Reset instance (for testing)
-     */
-    public static function resetInstance(): void
-    {
-        self::$instance = null;
-    }
-
-    /**
      * Populate cache with values
      *
      * @param array<string, mixed> $values Key-value pairs to cache

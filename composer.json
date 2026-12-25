@@ -7,9 +7,9 @@
         "php": ">=7.4.0"
     },
     "require-dev": {
-        "phpunit/phpunit": "^9.6",
+        "phpunit/phpunit": "^9.6.33",
         "mockery/mockery": "^1.5",
-        "phpstan/phpstan": "^1.10",
+        "phpstan/phpstan": "^2.1",
         "doctrine/instantiator": "^1.5"
     },
     "autoload": {
@@ -25,9 +25,21 @@
     "scripts": {
         "test": "phpunit",
         "test:unit": "phpunit --testsuite=Unit",
-        "test:integration": "phpunit --testsuite=Integration",
-        "test:coverage": "phpunit --coverage-html coverage/html",
-        "test:coverage-check": "phpunit --coverage-text --coverage-clover=coverage.xml && php -r \"if((int)shell_exec('grep -oP \\\"lines-covered=\\\\\\\"\\\\K[0-9]+\\\" coverage.xml')/(int)shell_exec('grep -oP \\\"lines-valid=\\\\\\\"\\\\K[0-9]+\\\" coverage.xml')*100 < 80) exit(1);\"",
-        "analyse": "phpstan analyse src tests --level=8"
+        "test:coverage": "@php -d pcov.directory=. vendor/bin/phpunit --coverage-html coverage/html",
+        "test:coverage-check": [
+            "@php -r \"@unlink('coverage/clover.xml');\"",
+            "@php -d pcov.directory=. vendor/bin/phpunit --coverage-text --coverage-clover coverage/clover.xml",
+            "@php tests/coverage-check.php coverage/clover.xml 80"
+        ],
+        "test:smoke": "tests/Smoke/run.sh",
+        "analyse": [
+            "tests/phpstan/osticket-source.sh",
+            "phpstan analyse --memory-limit=2G"
+        ]
+    },
+    "config": {
+        "platform": {
+            "php": "7.4.33"
+        }
     }
 }

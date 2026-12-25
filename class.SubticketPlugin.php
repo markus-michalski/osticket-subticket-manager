@@ -76,11 +76,12 @@ class SubticketPlugin extends Plugin
      */
     var $config_class = 'SubticketPluginConfig';
 
-    private ?AssetDeployer $assetDeployer = null;
-    private ?DatabaseService $databaseService = null;
-    private ?HierarchyService $hierarchyService = null;
-    private ?TicketEventHandler $eventHandler = null;
-    private ?PanelRenderer $panelRenderer = null;
+    // Set by initializeServices()
+    private AssetDeployer $assetDeployer;
+    private DatabaseService $databaseService;
+    private HierarchyService $hierarchyService;
+    private TicketEventHandler $eventHandler;
+    private PanelRenderer $panelRenderer;
     private bool $queueIndicatorAdded = false;
 
     /**
@@ -179,7 +180,7 @@ class SubticketPlugin extends Plugin
      */
     private function initializeServices(): void
     {
-        $scpDir = defined('INCLUDE_DIR') ? INCLUDE_DIR . '../scp' : __DIR__ . '/tests/mocks/scp';
+        $scpDir = INCLUDE_DIR . '../scp';
         $scpUrl = (defined('ROOT_PATH') ? ROOT_PATH : '/') . 'scp/';
 
         $this->assetDeployer = new AssetDeployer(__DIR__, $scpDir);
@@ -240,11 +241,6 @@ class SubticketPlugin extends Plugin
      */
     private function registerAdminPages(): void
     {
-        if (!defined('STAFFINC_DIR')) {
-            subticket_log('Skipping admin page registration', 'STAFFINC_DIR not defined');
-            return;
-        }
-
         require_once(INCLUDE_DIR . 'class.app.php');
         $app = new Application();
         $app->registerStaffApp(
@@ -260,17 +256,13 @@ class SubticketPlugin extends Plugin
 
     /**
      * Register frontend hooks for ticket view integration
+     *
+     * osTicket sends the signal in the client portal as well. Whether the page
+     * belongs to the staff panel is not known during bootstrap, so the handler
+     * checks it.
      */
     private function registerFrontendHooks(): void
     {
-        global $__test_is_staff_area;
-        $isStaffArea = isset($__test_is_staff_area) ? $__test_is_staff_area : defined('STAFFINC_DIR');
-
-        if (!$isStaffArea) {
-            subticket_log('Skipping frontend hooks', 'Not in staff area');
-            return;
-        }
-
         Signal::connect('object.view', [$this, 'onTicketView']);
         subticket_log('Signal registered', 'object.view');
     }
@@ -365,7 +357,7 @@ class SubticketPlugin extends Plugin
             $this->assetDeployer->updateVersionMarker($currentVersion);
             subticket_log('Auto-deployment successful');
         } else {
-            subticket_log('Auto-deployment failed', json_encode($errors));
+            subticket_log('Auto-deployment failed', implode('; ', $errors));
         }
     }
 
@@ -374,22 +366,14 @@ class SubticketPlugin extends Plugin
     // =========================================================================
 
     /**
-     * Handle object.view signal
+     * Handle object.view signal: print the panel into the ticket page
      *
      * @param mixed $object
-     * @return string
      */
-    public function onTicketView($object): string
+    public function onTicketView($object): void
     {
         $this->ensureServicesInitialized();
-        $html = $this->eventHandler->onTicketView($object, $this->getCsrfToken());
-
-        // Output HTML directly (object.view signal expects echo)
-        if (!defined('PHPUNIT_RUNNING')) {
-            echo $html;
-        }
-
-        return $html;
+        echo $this->eventHandler->onTicketView($object, $this->getCsrfToken());
     }
 
     /**
@@ -423,7 +407,7 @@ class SubticketPlugin extends Plugin
      * Get all children for a parent ticket
      *
      * @param int $parentId
-     * @return array<int, array>
+     * @return array<int, array{id: int, number: string, subject: string, status: string, created: string}>
      */
     public function getChildren($parentId): array
     {
@@ -435,7 +419,7 @@ class SubticketPlugin extends Plugin
      * Get parent ticket for a child
      *
      * @param int $childId
-     * @return array|null
+     * @return array{ticket_id: int, number: string, subject: string, status: string}|null
      */
     public function getParent($childId): ?array
     {
@@ -529,7 +513,7 @@ class SubticketPlugin extends Plugin
      */
     private function ensureServicesInitialized(): void
     {
-        if ($this->hierarchyService === null || $this->eventHandler === null) {
+        if (!isset($this->hierarchyService)) {
             $this->initializeServices();
         }
     }
@@ -539,32 +523,9 @@ class SubticketPlugin extends Plugin
      */
     private function getCsrfToken(): string
     {
-        global $ost, $__test_csrf_token;
+        global $ost;
 
-        if (isset($__test_csrf_token)) {
-            return $__test_csrf_token;
-        }
-
-        if (isset($ost) && method_exists($ost, 'getCSRF')) {
-            $csrf = $ost->getCSRF();
-            if (!$csrf) {
-                return '';
-            }
-
-            if (method_exists($csrf, 'getToken')) {
-                return $csrf->getToken();
-            }
-            if (method_exists($csrf, 'getValue')) {
-                return $csrf->getValue();
-            }
-            if (method_exists($csrf, '__toString')) {
-                return $csrf->__toString();
-            }
-
-            return (string)$csrf;
-        }
-
-        return '';
+        return $ost ? $ost->getCSRFToken() : '';
     }
 
     /**
@@ -610,40 +571,18 @@ class SubticketPlugin extends Plugin
     }
 
     /**
-     * Get plugin configuration
-     *
-     * @param PluginInstance|null $instance
-     * @param array<string, mixed> $defaults
-     * @return SubticketPluginConfig
-     */
-    public function getConfig(?PluginInstance $instance = null, $defaults = [])
-    {
-        $config = parent::getConfig($instance, $defaults);
-        if (!$config) {
-            $config = new SubticketPluginConfig();
-        }
-        return $config;
-    }
-
-    /**
      * Check plugin requirements
      */
     public function isCompatible(): bool
     {
-        if (defined('OSTICKET_VERSION') && version_compare(OSTICKET_VERSION, '1.18.0', '<')) {
-            return false;
-        }
-
         if (version_compare(PHP_VERSION, '7.4.0', '<')) {
             return false;
         }
 
-        if (function_exists('db_query')) {
-            $result = db_query("SHOW COLUMNS FROM `ost_ticket` LIKE 'ticket_pid'");
-            if (db_num_rows($result) == 0) {
-                subticket_log('Required column ticket_pid not found');
-                return false;
-            }
+        $result = db_query("SHOW COLUMNS FROM `ost_ticket` LIKE 'ticket_pid'");
+        if (db_num_rows($result) == 0) {
+            subticket_log('Required column ticket_pid not found');
+            return false;
         }
 
         return true;

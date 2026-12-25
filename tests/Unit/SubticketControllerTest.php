@@ -37,7 +37,7 @@ class SubticketControllerTest extends TestCase
         parent::setUp();
 
         // Reset global test query tracker
-        \SubticketManager\Config\ConfigCache::resetInstance();
+        \SubticketManager\Config\ConfigCache::getInstance()->clear();
         reset_test_db_queries();
 
         // Create plugin instance

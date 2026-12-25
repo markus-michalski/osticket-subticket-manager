@@ -17,7 +17,7 @@ class TicketNumberTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        \SubticketManager\Config\ConfigCache::resetInstance();
+        \SubticketManager\Config\ConfigCache::getInstance()->clear();
         reset_test_db_queries();
         $_SESSION = [];
         $GLOBALS['__test_csrf_token'] = 'token';

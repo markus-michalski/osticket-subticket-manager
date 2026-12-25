@@ -27,7 +27,7 @@ class MergedTicketTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        \SubticketManager\Config\ConfigCache::resetInstance();
+        \SubticketManager\Config\ConfigCache::getInstance()->clear();
         reset_test_db_queries();
 
         $flags = [
@@ -140,7 +140,7 @@ class MergedTicketTest extends TestCase
     public function testPanelOffersNoUnlinkForMergedChildren(): void
     {
         $this->mockQueries([[], [$this->row(2), $this->row(4), $this->row(6)]]);
-        $html = $this->plugin->onTicketView($GLOBALS['__test_tickets'][3]);
+        $html = $this->plugin->renderPanel($GLOBALS['__test_tickets'][3]);
 
         $this->assertStringContainsString('#100004:', $html);
         $this->assertStringNotContainsString('data-child-id="4"', $html);
@@ -160,7 +160,7 @@ class MergedTicketTest extends TestCase
 
         try {
             $this->mockQueries([[$this->row(1)], []]);
-            $html = $this->plugin->onTicketView($GLOBALS['__test_tickets'][$ticketId]);
+            $html = $this->plugin->renderPanel($GLOBALS['__test_tickets'][$ticketId]);
         } finally {
             $GLOBALS['__test_ticket_access'] = true;
         }
@@ -226,7 +226,7 @@ class MergedTicketTest extends TestCase
     public function testPanelOffersLinkButtons(int $ticketId, bool $offered): void
     {
         $this->mockQueries([[], []]);
-        $html = $this->plugin->onTicketView($GLOBALS['__test_tickets'][$ticketId]);
+        $html = $this->plugin->renderPanel($GLOBALS['__test_tickets'][$ticketId]);
 
         $this->assertStringContainsString('No parent ticket', $html);
         $this->assertSame($offered, strpos($html, 'data-action="link-parent"') !== false);

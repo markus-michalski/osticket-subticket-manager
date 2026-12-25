@@ -17,8 +17,11 @@ if (!class_exists('QueueColumnAnnotation')) {
 }
 
 class ParentTicketDecoration extends QueueColumnAnnotation {
+    /** @var string */
     static $icon = 'code-fork';
+    /** @var string */
     static $qname = '_child_count';
+    /** @var string */
     static $desc = 'Parent Ticket Icon';
 
     /**
@@ -58,7 +61,7 @@ class ParentTicketDecoration extends QueueColumnAnnotation {
      *
      * Returns a code-fork icon with the number of child tickets.
      *
-     * @param array $row Ticket row data
+     * @param array<string, mixed> $row Ticket row data
      * @param string $text Original text
      * @return string HTML decoration
      */
@@ -81,7 +84,7 @@ class ParentTicketDecoration extends QueueColumnAnnotation {
      *
      * Only show for tickets with at least one child ticket.
      *
-     * @param array $row Ticket row data
+     * @param array<string, mixed> $row Ticket row data
      * @return bool True if decoration should be shown
      */
     function isVisible($row) {

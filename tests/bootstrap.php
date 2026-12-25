@@ -528,6 +528,10 @@ $GLOBALS['__test_tickets'] = array(); // ticket id => Ticket, see Ticket::lookup
 // Mock global osTicket objects for AJAX tests
 // These are used by SubticketController for CSRF and permission validation
 $GLOBALS['ost'] = new class {
+    public function getCSRFToken() {
+        return $GLOBALS['__test_csrf_token'] ?? '';
+    }
+
     public function validateCSRFToken($token) {
         global $__test_csrf_token;
         if (!isset($__test_csrf_token)) {

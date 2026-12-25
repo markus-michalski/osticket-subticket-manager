@@ -131,7 +131,7 @@ final class AssetDeployer
             }
         }
 
-        $deployedVersion = trim(file_get_contents($this->versionFile));
+        $deployedVersion = trim((string)file_get_contents($this->versionFile));
         return $deployedVersion !== $currentVersion;
     }
 

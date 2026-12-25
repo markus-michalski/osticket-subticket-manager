@@ -54,15 +54,7 @@ final class TicketEventHandler
             return '';
         }
 
-        if (!$object) {
-            $this->log('Object is null', 'Returning empty');
-            return '';
-        }
-
-        $className = get_class($object);
-        $this->log('Object class', $className);
-
-        if ($className !== 'Ticket' && !is_subclass_of($object, 'Ticket')) {
+        if (!$object instanceof \Ticket) {
             $this->log('Not a Ticket object', 'Skipping');
             return '';
         }
@@ -108,7 +100,7 @@ final class TicketEventHandler
     {
         $this->log('onTicketCreated() called', 'Object: ' . (is_object($object) ? get_class($object) : 'NULL'));
 
-        if (!$object || get_class($object) !== 'Ticket') {
+        if (!is_object($object) || get_class($object) !== 'Ticket') {
             return;
         }
 

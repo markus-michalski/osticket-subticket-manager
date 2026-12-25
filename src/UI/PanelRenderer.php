@@ -35,8 +35,8 @@ final class PanelRenderer
      * Render the complete subticket panel
      *
      * @param int $ticketId Current ticket ID
-     * @param array|null $parent Parent ticket data, or ['restricted' => true] without access
-     * @param array<int, array> $children Array of child tickets
+     * @param array<string, mixed>|null $parent Parent ticket data, or ['restricted' => true] without access
+     * @param array<int, array<string, mixed>> $children Array of child tickets
      * @param string $csrfToken CSRF token for AJAX
      * @param array<int, string> $mergeRoles See HierarchyService::getMergeRoles()
      * @return string Complete HTML output
@@ -58,6 +58,8 @@ final class PanelRenderer
     /**
      * Render the panel HTML structure
      *
+     * @param array<string, mixed>|null $parent
+     * @param array<int, array<string, mixed>> $children
      * @param array<int, string> $mergeRoles See HierarchyService::getMergeRoles()
      */
     private function renderPanel(
@@ -104,6 +106,7 @@ HTML;
     /**
      * Render the parent section
      *
+     * @param array<string, mixed>|null $parent
      * @param array<int, string> $mergeRoles See HierarchyService::getMergeRoles()
      */
     private function renderParentSection(int $ticketId, ?array $parent, array $mergeRoles): string
@@ -147,6 +150,7 @@ HTML;
     /**
      * Render the children section
      *
+     * @param array<int, array<string, mixed>> $children
      * @param array<int, string> $mergeRoles See HierarchyService::getMergeRoles()
      */
     private function renderChildrenSection(int $ticketId, array $children, array $mergeRoles): string
@@ -173,6 +177,7 @@ HTML;
     /**
      * Render a single child item
      *
+     * @param array<string, mixed> $child
      * @param array<int, string> $mergeRoles See HierarchyService::getMergeRoles()
      */
     private function renderChildItem(int $parentTicketId, array $child, array $mergeRoles): string

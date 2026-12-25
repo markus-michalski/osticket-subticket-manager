@@ -76,11 +76,12 @@ class SubticketPlugin extends Plugin
      */
     var $config_class = 'SubticketPluginConfig';
 
-    private ?AssetDeployer $assetDeployer = null;
-    private ?DatabaseService $databaseService = null;
-    private ?HierarchyService $hierarchyService = null;
-    private ?TicketEventHandler $eventHandler = null;
-    private ?PanelRenderer $panelRenderer = null;
+    // Set by initializeServices()
+    private AssetDeployer $assetDeployer;
+    private DatabaseService $databaseService;
+    private HierarchyService $hierarchyService;
+    private TicketEventHandler $eventHandler;
+    private PanelRenderer $panelRenderer;
     private bool $queueIndicatorAdded = false;
 
     /**
@@ -365,7 +366,7 @@ class SubticketPlugin extends Plugin
             $this->assetDeployer->updateVersionMarker($currentVersion);
             subticket_log('Auto-deployment successful');
         } else {
-            subticket_log('Auto-deployment failed', json_encode($errors));
+            subticket_log('Auto-deployment failed', implode('; ', $errors));
         }
     }
 
@@ -423,7 +424,7 @@ class SubticketPlugin extends Plugin
      * Get all children for a parent ticket
      *
      * @param int $parentId
-     * @return array<int, array>
+     * @return array<int, array{id: int, number: string, subject: string, status: string, created: string}>
      */
     public function getChildren($parentId): array
     {
@@ -435,7 +436,7 @@ class SubticketPlugin extends Plugin
      * Get parent ticket for a child
      *
      * @param int $childId
-     * @return array|null
+     * @return array{ticket_id: int, number: string, subject: string, status: string}|null
      */
     public function getParent($childId): ?array
     {
@@ -529,7 +530,7 @@ class SubticketPlugin extends Plugin
      */
     private function ensureServicesInitialized(): void
     {
-        if ($this->hierarchyService === null || $this->eventHandler === null) {
+        if (!isset($this->hierarchyService)) {
             $this->initializeServices();
         }
     }
@@ -545,26 +546,7 @@ class SubticketPlugin extends Plugin
             return $__test_csrf_token;
         }
 
-        if (isset($ost) && method_exists($ost, 'getCSRF')) {
-            $csrf = $ost->getCSRF();
-            if (!$csrf) {
-                return '';
-            }
-
-            if (method_exists($csrf, 'getToken')) {
-                return $csrf->getToken();
-            }
-            if (method_exists($csrf, 'getValue')) {
-                return $csrf->getValue();
-            }
-            if (method_exists($csrf, '__toString')) {
-                return $csrf->__toString();
-            }
-
-            return (string)$csrf;
-        }
-
-        return '';
+        return $ost ? $ost->getCSRFToken() : '';
     }
 
     /**
@@ -607,22 +589,6 @@ class SubticketPlugin extends Plugin
         }
 
         return parent::uninstall($errors);
-    }
-
-    /**
-     * Get plugin configuration
-     *
-     * @param PluginInstance|null $instance
-     * @param array<string, mixed> $defaults
-     * @return SubticketPluginConfig
-     */
-    public function getConfig(?PluginInstance $instance = null, $defaults = [])
-    {
-        $config = parent::getConfig($instance, $defaults);
-        if (!$config) {
-            $config = new SubticketPluginConfig();
-        }
-        return $config;
     }
 
     /**

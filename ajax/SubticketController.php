@@ -61,7 +61,7 @@ class SubticketController {
      * Security: Protects against abuse and automated attacks
      * Performance: Minimal overhead (session check only)
      *
-     * @return array|null Error response if rate limit exceeded, null if OK
+     * @return array{success: bool, message: string, data: array<int|string, mixed>}|null Error response if rate limit exceeded, null if OK
      */
     private function checkRateLimit() {
         $this->httpStatus = 200;
@@ -124,7 +124,7 @@ class SubticketController {
      * AJAX endpoint: GET /ajax.php/subticket/children?ticket_id={id}
      *
      * @param int $ticketId Parent ticket ID
-     * @return array JSON response with structure:
+     * @return array{success: bool, message: string, data: array<int|string, mixed>} JSON response with structure:
      *   {
      *     "success": true/false,
      *     "message": "Human-readable message",
@@ -171,7 +171,7 @@ class SubticketController {
      *
      * @param int $childId Child ticket ID to unlink
      * @param string|null $csrfToken CSRF token for security validation
-     * @return array JSON response with structure:
+     * @return array{success: bool, message: string, data: array<int|string, mixed>} JSON response with structure:
      *   {
      *     "success": true/false,
      *     "message": "Human-readable message",
@@ -224,7 +224,7 @@ class SubticketController {
      * @param int $childId Child ticket ID to link
      * @param string|int $parentId Parent ticket number, not the internal ID
      * @param string|null $csrfToken CSRF token for security validation
-     * @return array JSON response with structure:
+     * @return array{success: bool, message: string, data: array<int|string, mixed>} JSON response with structure:
      *   {
      *     "success": true/false,
      *     "message": "Human-readable message",
@@ -329,7 +329,7 @@ class SubticketController {
      * Reduces code duplication across AJAX endpoints.
      *
      * @param string|null $csrfToken CSRF token from request
-     * @return true|array Returns true if valid, error response array if invalid
+     * @return true|array{success: bool, message: string, data: array<int|string, mixed>} Returns true if valid, error response array if invalid
      */
     private function validateSecurityRequirements($csrfToken) {
         // Validate CSRF token presence
@@ -358,8 +358,8 @@ class SubticketController {
      * Build success response
      *
      * @param string $message Success message
-     * @param array $data Optional response data
-     * @return array JSON response structure
+     * @param array<int|string, mixed> $data Optional response data
+     * @return array{success: bool, message: string, data: array<int|string, mixed>} JSON response structure
      */
     private function successResponse($message, $data = []) {
         return [
@@ -373,8 +373,8 @@ class SubticketController {
      * Build error response
      *
      * @param string $message Error message
-     * @param array $data Optional error data
-     * @return array JSON response structure
+     * @param array<int|string, mixed> $data Optional error data
+     * @return array{success: bool, message: string, data: array<int|string, mixed>} JSON response structure
      */
     private function errorResponse($message, $data = []) {
         return [
@@ -392,7 +392,7 @@ class SubticketController {
      * Counts the tickets the agent sees in ticket lists.
      *
      * @param string $ticketIds Comma-separated list of ticket IDs
-     * @return array Success response with parent status data
+     * @return array{success: bool, message: string, data: array<int|string, mixed>} Success response with parent status data
      */
     public function getBatchParentStatus($ticketIds) {
         if ($rateLimitError = $this->checkRateLimit()) {

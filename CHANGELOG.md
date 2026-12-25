@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Five options that never had an effect are gone: auto-close parent, notify on auto-close, cascade hold, cascade assignment, show subtickets in queue (#6)
 - Installations where the options were never set get the defaults (3 levels, 50 subtickets, parent must be open, nesting allowed). osTicket had stored them as empty and off
 - osTicket refuses to install the plugin on versions before 1.18
+- The README covers requirements and installation only, everything else is in the online documentation (#29)
 
 ### Deprecated
 - Nothing yet
@@ -25,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The return value of `SubticketPlugin::onTicketView()`, which only prints the panel, and the methods `ConfigCache::resetInstance()` and `SubticketPluginConfig::translate()`. The plugin itself did not use them (#26, #27)
 
 ### Fixed
+- Deleting the plugin or its instance in the admin panel removes its files from `scp/`, and with "Remove Data on Uninstall" also its tables, column and indexes. Before, everything stayed. Links between tickets are kept in any case. If the web server cannot delete some of the files, osTicket's system log names them (#42)
+- `scp/ajax-subticket.php` and `scp/subtickets.php` answer with HTTP status 403 while the plugin or its instance is disabled. If you update while the plugin is disabled, this applies once it has been enabled again (#42)
 - The queue indicator script no longer precedes the doctype, so osTicket's dialogs open in the visible area again (#17)
 - `composer.json` names the license of the plugin, GPL-2.0-or-later (#8)
 - The statements that remove the plugin data are valid on MySQL as well, not only on MariaDB

@@ -46,7 +46,14 @@ abstract class SmokeTestCase extends TestCase
     {
         self::helpdesk('agents');
 
-        // The administrator installs and enables the plugin in the admin panel
+        self::installPlugin();
+    }
+
+    /**
+     * Install and enable the plugin in the admin panel
+     */
+    protected static function installPlugin(): void
+    {
         $admin = self::agent('smokeadmin');
         $token = $admin->get('/scp/plugins.php')->csrfToken();
         $admin->post('/scp/plugins.php', [
@@ -123,20 +130,26 @@ abstract class SmokeTestCase extends TestCase
      */
     protected static function value(string $sql): ?string
     {
-        if (self::$database === null) {
-            self::$database = new mysqli(
-                (string)getenv('SMOKE_DB_HOST'),
-                (string)getenv('SMOKE_DB_USER'),
-                (string)getenv('SMOKE_DB_PASSWORD'),
-                (string)getenv('SMOKE_DB_NAME')
-            );
-        }
-
-        $result = self::$database->query($sql);
+        $result = self::database()->query($sql);
         self::assertIsObject($result, $sql);
         $row = $result->fetch_row();
 
         return isset($row[0]) ? (string)$row[0] : null;
+    }
+
+    protected static function execute(string $sql): void
+    {
+        self::assertTrue(self::database()->query($sql), $sql);
+    }
+
+    private static function database(): mysqli
+    {
+        return self::$database ??= new mysqli(
+            (string)getenv('SMOKE_DB_HOST'),
+            (string)getenv('SMOKE_DB_USER'),
+            (string)getenv('SMOKE_DB_PASSWORD'),
+            (string)getenv('SMOKE_DB_NAME')
+        );
     }
 
     protected static function parentOf(int $ticketId): ?int
@@ -149,5 +162,46 @@ abstract class SmokeTestCase extends TestCase
     protected static function link(string $agent, int $childId, string $parentNumber): Response
     {
         return self::agent($agent)->panelAction('link', ['child_id' => $childId, 'parent_id' => $parentNumber]);
+    }
+
+    /**
+     * Fill in and send the form of the plugin instance
+     *
+     * @param array<int, string> $checked Checkboxes that are set
+     */
+    protected static function saveSettings(string $maxDepth, string $maxChildren, array $checked): Response
+    {
+        $plugin = self::value('SELECT id FROM ost_plugin');
+        $instance = self::value('SELECT id FROM ost_plugin_instance');
+        $path = "/scp/plugins.php?id=$plugin&xid=$instance";
+        $page = self::agent('smokeadmin')->get($path);
+
+        return self::agent('smokeadmin')->post($path, [
+            '__CSRFToken__' => $page->csrfToken(),
+            'do' => 'update-instance',
+            'id' => $plugin,
+            'xid' => $instance,
+            'name' => 'Subticket Manager',
+            'isactive' => '1',
+            self::fieldName($page, 'Maximum Hierarchy Depth') => $maxDepth,
+            self::fieldName($page, 'Maximum Children per Parent') => $maxChildren,
+            '_field-checkboxes' => $checked,
+        ]);
+    }
+
+    /**
+     * osTicket gives the fields random names, only the label is known
+     */
+    protected static function fieldName(Response $page, string $label): string
+    {
+        $found = preg_match('/' . preg_quote($label, '/') . ':.*?<input[^>]*\sname="([^"]+)"/s', $page->body, $match);
+        self::assertSame(1, $found, "No field '$label'");
+
+        return $match[1];
+    }
+
+    protected static function setting(string $key): ?string
+    {
+        return self::value("SELECT value FROM ost_config WHERE namespace LIKE 'plugin.%' AND `key` = '$key'");
     }
 }

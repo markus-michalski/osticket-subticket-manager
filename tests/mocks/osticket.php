@@ -8,6 +8,9 @@
  */
 
 class Plugin {
+    /** Column of the plugin table, in osTicket a property of the ORM model */
+    public $id = 1;
+
     protected $config_class;
 
     public function getNumInstances() {
@@ -19,7 +22,7 @@ class Plugin {
     }
 
     public function getId() {
-        return 1;
+        return $this->id;
     }
 
     public function addInstance($vars, &$errors) {
@@ -30,8 +33,17 @@ class Plugin {
         return true;
     }
 
-    public function uninstall(&$errors) {
-        return true;
+    public function init() {
+    }
+
+    /**
+     * osTicket deletes an object of this class, not of the plugin's own class
+     */
+    public function delete() {
+        foreach (PluginInstance::objects()->filter(['plugin_id' => $this->getId()])->all() as $instance) {
+            $instance->delete();
+        }
+        Signal::send('model.deleted', $this);
     }
 
     public function getConfig(?PluginInstance $instance = null, $defaults = array()) {
@@ -50,29 +62,112 @@ class Plugin {
 
 // Mock Signal class for osTicket events with tracking
 class Signal {
+    private static $subscribers = array();
+
     public static function connect($signal, $callable, $object = null, $check = null) {
-        global $__test_signals;
-
         // Track signal registration for tests
-        if (!isset($__test_signals)) {
-            $__test_signals = array();
-        }
-
-        // Store signal and its callback
-        $__test_signals[$signal] = $callable;
+        $GLOBALS['__test_signals'][$signal] = $callable;
+        self::$subscribers[$signal][] = array($object, $callable);
 
         return true;
     }
+
+    public static function send($signal, $object, &$data = null) {
+        foreach (self::$subscribers[$signal] ?? array() as list($class, $callable)) {
+            if (!$class || is_a($object, $class)) {
+                $callable($object, $data);
+            }
+        }
+    }
 }
 
-// Mock PluginInstance class
+/**
+ * Mock PluginInstance class. $__test_instances holds the instances of all
+ * plugins that are in the database.
+ */
 class PluginInstance {
+    private $pluginId;
+    private $config;
+
+    public function __construct($pluginId, $config) {
+        $this->pluginId = $pluginId;
+        $this->config = $config;
+        $config->setInstance($this);
+    }
+
+    public function getPluginId() {
+        return $this->pluginId;
+    }
+
+    public function getPlugin() {
+        return $GLOBALS['__test_plugin'];
+    }
+
+    public static function objects() {
+        return new MockInstanceQuery($GLOBALS['__test_instances']);
+    }
+
+    public function delete() {
+        $this->config->purge();
+        $GLOBALS['__test_instances'] = array_filter($GLOBALS['__test_instances'], function ($instance) {
+            return $instance !== $this;
+        });
+        Signal::send('model.deleted', $this);
+    }
+}
+
+class MockInstanceQuery {
+    private $instances;
+
+    public function __construct($instances) {
+        $this->instances = $instances;
+    }
+
+    public function filter($criteria) {
+        return new self(array_filter($this->instances, function ($instance) use ($criteria) {
+            return $instance->getPluginId() === $criteria['plugin_id'];
+        }));
+    }
+
+    public function count() {
+        return count($this->instances);
+    }
+
+    public function all() {
+        return $this->instances;
+    }
+}
+
+// Mock of the cache for the columns of osTicket's tables
+class ModelMeta {
+    public static function flushModelCache() {
+        $GLOBALS['__test_db_queries'][] = array('query' => 'FLUSH MODEL CACHE');
+    }
 }
 
 // Mock PluginConfig base class
 class PluginConfig {
+    /** @var array<string, mixed> Saved options */
+    public $values = array();
+
+    private $instance;
+
     public function get($key, $default = null) {
-        return $default;
+        return $this->values[$key] ?? $default;
+    }
+
+    public function getInstance() {
+        return $this->instance;
+    }
+
+    public function setInstance(?PluginInstance $i = null) {
+        $this->instance = $i;
+    }
+
+    public function purge() {
+        $this->values = array();
+
+        return true;
     }
 
     public function getOptions() {
@@ -450,6 +545,10 @@ class MockDbResult {
 }
 
 class osTicket {
+    public function logWarning($title, $message, $alert = true) {
+        $GLOBALS['__test_warnings'][] = $message;
+    }
+
     public function getCSRFToken() {
         return $GLOBALS['__test_csrf_token'] ?? '';
     }

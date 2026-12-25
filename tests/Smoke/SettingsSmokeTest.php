@@ -83,45 +83,4 @@ final class SettingsSmokeTest extends SmokeTestCase
         $this->assertStringContainsString('Maximum Children per Parent: enter a whole number from 1 to 1000.', $page->body);
         $this->assertSame('50', self::setting('max_children'));
     }
-
-    /**
-     * Fill in and send the form of the plugin instance
-     *
-     * @param array<int, string> $checked Checkboxes that are set
-     */
-    private static function saveSettings(string $maxDepth, string $maxChildren, array $checked): Response
-    {
-        $plugin = self::value('SELECT id FROM ost_plugin');
-        $instance = self::value('SELECT id FROM ost_plugin_instance');
-        $path = "/scp/plugins.php?id=$plugin&xid=$instance";
-        $page = self::agent('smokeadmin')->get($path);
-
-        return self::agent('smokeadmin')->post($path, [
-            '__CSRFToken__' => $page->csrfToken(),
-            'do' => 'update-instance',
-            'id' => $plugin,
-            'xid' => $instance,
-            'name' => 'Subticket Manager',
-            'isactive' => '1',
-            self::fieldName($page, 'Maximum Hierarchy Depth') => $maxDepth,
-            self::fieldName($page, 'Maximum Children per Parent') => $maxChildren,
-            '_field-checkboxes' => $checked,
-        ]);
-    }
-
-    /**
-     * osTicket gives the fields random names, only the label is known
-     */
-    private static function fieldName(Response $page, string $label): string
-    {
-        $found = preg_match('/' . preg_quote($label, '/') . ':.*?<input[^>]*\sname="([^"]+)"/s', $page->body, $match);
-        self::assertSame(1, $found, "No field '$label'");
-
-        return $match[1];
-    }
-
-    private static function setting(string $key): ?string
-    {
-        return self::value("SELECT value FROM ost_config WHERE namespace LIKE 'plugin.%' AND `key` = '$key'");
-    }
 }

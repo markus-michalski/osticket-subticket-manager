@@ -76,7 +76,7 @@ class AssetDeploymentTest extends TestCase
             touch($this->scpDir . '/' . $file);
         }
 
-        $this->assertTrue($this->deployer->removeAll());
+        $this->assertSame([], $this->deployer->removeAll());
         $this->assertSame(['tickets.php'], $this->filesInScp());
     }
 

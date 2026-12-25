@@ -61,6 +61,14 @@ if (!class_exists('SubticketPlugin')) {
     require_once($pluginFile);
 }
 
+if (!SubticketPlugin::isRunning()) {
+    Http::response(
+        403,
+        (string)json_encode(['success' => false, 'message' => 'Subticket Manager is disabled', 'data' => []]),
+        'application/json'
+    );
+}
+
 $plugin = new SubticketPlugin();
 
 $controller = new SubticketController($plugin);

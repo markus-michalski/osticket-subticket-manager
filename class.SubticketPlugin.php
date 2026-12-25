@@ -84,6 +84,7 @@ class SubticketPlugin extends Plugin
     private PanelRenderer $panelRenderer;
     private bool $queueIndicatorAdded = false;
     private static bool $running = false;
+    private bool $cleanedUp = false;
 
     /**
      * Only one instance of this plugin makes sense
@@ -143,6 +144,25 @@ class SubticketPlugin extends Plugin
 
         subticket_log('getNumInstances AFTER: ' . $this->getNumInstances());
         return empty($errors) ? true : $errors;
+    }
+
+    /**
+     * Clean up when the plugin is deleted without an instance
+     *
+     * SubticketPluginConfig::purge() cleans up after an instance. Up to 2.1.1
+     * deleting the instance left the files behind, so they may still be there.
+     * The option to remove the data is gone together with the instance.
+     *
+     * osTicket calls this in every request, even if the plugin is disabled.
+     */
+    public function init(): void
+    {
+        Signal::connect('model.deleted', function ($deleted): void {
+            // osTicket deletes an object of its own class, not this one
+            if ($deleted->getId() === $this->getId()) {
+                $this->cleanUp(false);
+            }
+        }, 'Plugin');
     }
 
     /**
@@ -562,7 +582,7 @@ class SubticketPlugin extends Plugin
     // =========================================================================
 
     /**
-     * Remove what the plugin has set up, after its instance was deleted
+     * Remove what the plugin has set up, after it or its instance was deleted
      *
      * Another instance still needs the files and the data.
      *
@@ -570,12 +590,22 @@ class SubticketPlugin extends Plugin
      */
     public function cleanUp(bool $removeData): void
     {
-        if (PluginInstance::objects()->filter(['plugin_id' => $this->getId()])->count() > 0) {
+        global $ost;
+
+        if ($this->cleanedUp || PluginInstance::objects()->filter(['plugin_id' => $this->getId()])->count() > 0) {
             return;
         }
 
+        $this->cleanedUp = true;
         $this->ensureServicesInitialized();
-        $this->assetDeployer->removeAll();
+
+        if (!$this->assetDeployer->removeAll() && $ost) {
+            $ost->logWarning(
+                'Subticket Manager',
+                'Some files of the plugin in scp/ could not be deleted. Delete them by hand, see the installation guide.',
+                false
+            );
+        }
 
         if ($removeData) {
             $this->databaseService->removeAll();

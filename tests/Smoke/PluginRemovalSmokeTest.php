@@ -116,6 +116,67 @@ final class PluginRemovalSmokeTest extends SmokeTestCase
         $this->assertSame($parentId, self::parentOf($childId));
     }
 
+    public function testDeletingOnlyTheInstanceCleansUpAsWell(): void
+    {
+        self::installPlugin();
+        self::saveSettings('3', '50', ['require_parent_open', 'allow_nested_subtickets', 'remove_data_on_uninstall']);
+        $ticketId = self::ticket(self::number());
+
+        try {
+            $page = self::instanceAction('delete');
+
+            $this->assertSame(200, $page->status);
+            $this->assertNull(self::value('SELECT id FROM ost_plugin_instance'));
+            $this->assertSame('1', self::value('SELECT isactive FROM ost_plugin'));
+            $this->assertSame([], self::deployedFiles());
+            $this->assertSame([], self::remainingData());
+
+            // The plugin is still active, but nothing sets it up again
+            $this->assertSame(200, self::agent('linker')->get("/scp/tickets.php?id=$ticketId")->status);
+            $this->assertSame([], self::deployedFiles());
+            $this->assertSame([], self::remainingData());
+        } finally {
+            self::pluginAction('delete');
+        }
+    }
+
+    /**
+     * Up to 2.1.1 nothing was removed when the instance was deleted
+     */
+    public function testDeletingAPluginWithoutAnInstanceRemovesItsFiles(): void
+    {
+        self::installPlugin();
+        self::agent('linker')->get('/scp/tickets.php');
+        $this->assertSame(self::FILES, self::deployedFiles());
+        self::execute('DELETE FROM ost_plugin_instance');
+
+        self::pluginAction('delete');
+
+        $this->assertNull(self::value('SELECT id FROM ost_plugin'));
+        $this->assertSame([], self::deployedFiles());
+    }
+
+    /**
+     * The web server may not be allowed to delete files in scp/
+     */
+    public function testFilesLeftBehindAnswerNoRequests(): void
+    {
+        $this->assertNull(self::value('SELECT id FROM ost_plugin'), 'The plugin is still installed');
+        $ticketId = self::ticket(self::number());
+        $files = ['ajax-subticket.php', 'subtickets.php'];
+
+        try {
+            foreach ($files as $file) {
+                $this->assertTrue(copy(dirname(__DIR__, 2) . "/scp-files/$file", self::SCP . $file));
+            }
+            $this->assertPluginRefuses($ticketId);
+        } finally {
+            foreach ($files as $file) {
+                @unlink(self::SCP . $file);
+            }
+        }
+    }
+
     private function assertPluginAnswers(int $ticketId): void
     {
         $agent = self::agent('linker');
@@ -143,11 +204,12 @@ final class PluginRemovalSmokeTest extends SmokeTestCase
     /**
      * Select the instance on the page of the plugin and choose an action
      */
-    private static function instanceAction(string $action): void
+    private static function instanceAction(string $action): Response
     {
         $path = '/scp/plugins.php?id=' . self::value('SELECT id FROM ost_plugin');
         $admin = self::agent('smokeadmin');
-        $admin->post($path, [
+
+        return $admin->post($path, [
             '__CSRFToken__' => $admin->get($path)->csrfToken(),
             'do' => 'instances-actions',
             'a' => $action,

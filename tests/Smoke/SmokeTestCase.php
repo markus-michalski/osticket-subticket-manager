@@ -130,20 +130,26 @@ abstract class SmokeTestCase extends TestCase
      */
     protected static function value(string $sql): ?string
     {
-        if (self::$database === null) {
-            self::$database = new mysqli(
-                (string)getenv('SMOKE_DB_HOST'),
-                (string)getenv('SMOKE_DB_USER'),
-                (string)getenv('SMOKE_DB_PASSWORD'),
-                (string)getenv('SMOKE_DB_NAME')
-            );
-        }
-
-        $result = self::$database->query($sql);
+        $result = self::database()->query($sql);
         self::assertIsObject($result, $sql);
         $row = $result->fetch_row();
 
         return isset($row[0]) ? (string)$row[0] : null;
+    }
+
+    protected static function execute(string $sql): void
+    {
+        self::assertTrue(self::database()->query($sql), $sql);
+    }
+
+    private static function database(): mysqli
+    {
+        return self::$database ??= new mysqli(
+            (string)getenv('SMOKE_DB_HOST'),
+            (string)getenv('SMOKE_DB_USER'),
+            (string)getenv('SMOKE_DB_PASSWORD'),
+            (string)getenv('SMOKE_DB_NAME')
+        );
     }
 
     protected static function parentOf(int $ticketId): ?int

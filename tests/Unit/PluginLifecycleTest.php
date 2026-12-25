@@ -76,51 +76,97 @@ class PluginLifecycleTest extends TestCase
     }
 
     /**
-     * Delete the plugin instance, as osTicket does when the plugin is deleted
+     * Delete the plugin or an instance, see tests/fixtures/plugin-lifecycle.php
      *
-     * @return array{events: array<int, string>, queries: array<int, array<string, mixed>>}
+     * @return array{queries: array<int, string>, warnings: array<int, string>}
      */
-    private function deleteInstance(bool $removeData, int $instancesLeft = 0): array
+    private function delete(string $what, string ...$instances): array
     {
-        foreach (['ajax-subticket.php', 'subticket-panel.js', 'subticket-queue-indicator.js', 'tickets.php'] as $file) {
+        foreach (['ajax-subticket.php', 'subticket-queue-indicator.js', 'tickets.php'] as $file) {
             touch($this->osTicketDir . '/scp/' . $file);
         }
 
-        $output = $this->runPlugin('delete', (string)(int)$removeData, (string)$instancesLeft);
+        $output = $this->runPlugin("delete-$what", ...$instances);
         $result = json_decode($output, true);
         $this->assertIsArray($result, $output);
 
         return $result;
     }
 
-    public function testDeletingThePluginRemovesTheFilesAndKeepsTheData(): void
+    /**
+     * @return array<string, array<int, string>>
+     */
+    public function deletionsThatKeepTheData(): array
     {
-        $result = $this->deleteInstance(false);
-
-        $this->assertSame(['tickets.php'], $this->filesIn('scp'));
-        $this->assertSame([], $result['queries']);
-        $this->assertSame(['options deleted', 'instance deleted'], $result['events']);
+        return [
+            'plugin' => ['plugin', '1:off'],
+            'instance' => ['instance', '1:off'],
+            'plugin without an instance' => ['plugin'],
+            'plugin next to another plugin' => ['plugin', '1:off', '2:on'],
+            'option on in the first instance only' => ['plugin', '1:on', '1:off'],
+        ];
     }
 
-    public function testDeletingThePluginRemovesTheDataIfTheOptionIsOn(): void
+    /**
+     * @dataProvider deletionsThatKeepTheData
+     */
+    public function testDeletionRemovesTheFilesAndKeepsTheData(string $what, string ...$instances): void
     {
-        $result = $this->deleteInstance(true);
+        $result = $this->delete($what, ...$instances);
 
         $this->assertSame(['tickets.php'], $this->filesIn('scp'));
-        $queries = implode("\n", array_column($result['queries'], 'query'));
-        $this->assertStringContainsString('DROP TABLE IF EXISTS `ost_ticket_progress`', $queries);
-        $this->assertStringContainsString('DROP TABLE IF EXISTS `ost_ticket_hierarchy_metadata`', $queries);
+        $this->assertSame(['queries' => [], 'warnings' => []], $result);
+    }
+
+    /**
+     * @return array<string, array<int, string>>
+     */
+    public function deletionsThatRemoveTheData(): array
+    {
+        return [
+            'plugin' => ['plugin', '1:on'],
+            'instance' => ['instance', '1:on'],
+            'plugin next to another plugin' => ['plugin', '1:on', '2:off'],
+        ];
+    }
+
+    /**
+     * @dataProvider deletionsThatRemoveTheData
+     */
+    public function testDeletionRemovesTheDataIfTheOptionIsOn(string $what, string ...$instances): void
+    {
+        $queries = $this->delete($what, ...$instances)['queries'];
+
+        $this->assertSame(['tickets.php'], $this->filesIn('scp'));
+        $this->assertContains('DROP TABLE IF EXISTS `ost_ticket_progress`', $queries);
+        $this->assertContains('DROP TABLE IF EXISTS `ost_ticket_hierarchy_metadata`', $queries);
 
         // osTicket may still know the columns of its ticket table from before
-        $this->assertSame('model cache flushed', end($result['events']));
+        $this->assertSame('FLUSH MODEL CACHE', end($queries));
     }
 
     public function testAnotherInstanceKeepsTheFilesAndTheData(): void
     {
-        $result = $this->deleteInstance(true, 1);
+        $result = $this->delete('instance', '1:on', '1:on');
 
-        $this->assertContains('subticket-panel.js', $this->filesIn('scp'));
+        $this->assertContains('ajax-subticket.php', $this->filesIn('scp'));
         $this->assertSame([], $result['queries']);
+    }
+
+    public function testFilesThatCannotBeDeletedAreReportedOnce(): void
+    {
+        // unlink() fails for a directory, whoever runs the test
+        mkdir($this->osTicketDir . '/scp/subticket-panel.js');
+
+        try {
+            $result = $this->delete('plugin', '1:off');
+
+            $this->assertSame(['subticket-panel.js', 'tickets.php'], $this->filesIn('scp'));
+            $this->assertCount(1, $result['warnings']);
+            $this->assertStringContainsString('scp/', $result['warnings'][0]);
+        } finally {
+            rmdir($this->osTicketDir . '/scp/subticket-panel.js');
+        }
     }
 
     /**

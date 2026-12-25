@@ -5,10 +5,12 @@
  *
  *   bootstrap                  start the plugin and print the panel of a ticket
  *   is-running                 print isRunning() before and after the start
- *   delete OPTION INSTANCES    delete the plugin instance as osTicket does and
- *                              print the events and queries as JSON. OPTION is
- *                              "Remove Data on Uninstall" (0 or 1), INSTANCES
- *                              the number of instances that are left
+ *   delete-plugin INSTANCE...    delete the plugin as osTicket does
+ *   delete-instance INSTANCE...  delete the first instance only
+ *
+ * INSTANCE is the ID of the plugin it belongs to (this plugin has the ID 1) and
+ * its option "Remove Data on Uninstall", for example 1:on. The last two print
+ * the queries and the warnings in osTicket's system log as JSON.
  */
 
 [, $osTicketDir, $action] = $argv;
@@ -19,18 +21,25 @@ require dirname(__DIR__) . '/bootstrap.php';
 
 $plugin = new TestableSubticketPlugin();
 
-if ($action === 'delete') {
+if (strpos($action, 'delete-') === 0) {
     $GLOBALS['__test_plugin'] = $plugin;
-    $GLOBALS['__test_config'] = ['remove_data_on_uninstall' => (bool)$argv[3]];
-    $GLOBALS['__test_instances'] = (int)$argv[4];
-    $GLOBALS['__test_events'] = [];
+    $GLOBALS['__test_warnings'] = [];
+    $GLOBALS['__test_instances'] = array_map(function (string $instance): PluginInstance {
+        [$pluginId, $option] = explode(':', $instance);
+        $config = new SubticketPluginConfig();
+        $config->values = ['remove_data_on_uninstall' => $option === 'on'];
 
-    $instance = new PluginInstance();
-    $GLOBALS['__test_plugin_config'] = new SubticketPluginConfig();
-    $GLOBALS['__test_plugin_config']->setInstance($instance);
-    $instance->delete();
+        return new PluginInstance((int)$pluginId, $config);
+    }, array_slice($argv, 3));
 
-    echo json_encode(['events' => $GLOBALS['__test_events'], 'queries' => get_test_db_queries()]);
+    // osTicket does this for every installed plugin, even if it is disabled
+    $plugin->init();
+    ($action === 'delete-plugin' ? new Plugin() : $GLOBALS['__test_instances'][0])->delete();
+
+    echo json_encode([
+        'queries' => array_column(get_test_db_queries(), 'query'),
+        'warnings' => $GLOBALS['__test_warnings'],
+    ]);
     exit;
 }
 

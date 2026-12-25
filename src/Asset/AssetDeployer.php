@@ -165,31 +165,29 @@ final class AssetDeployer
      *
      * Called when the plugin is deleted
      *
-     * @return bool True if all files removed
+     * @return array<int, string> Names of the files that could not be deleted
      */
-    public function removeAll(): bool
+    public function removeAll(): array
     {
-        $files = [
-            $this->scpDir . '/apps.php', // deployed by earlier versions
-            $this->versionFile,
-        ];
-        foreach (self::FILES as $target) {
-            $files[] = $this->scpDir . '/' . $target;
-        }
+        // Earlier versions deployed apps.php
+        $files = array_merge(['apps.php', basename($this->versionFile)], array_values(self::FILES));
 
-        $success = true;
+        $left = [];
         foreach ($files as $file) {
-            if (file_exists($file)) {
-                if (@unlink($file)) {
-                    $this->log('File removed', $file);
-                } else {
-                    $this->log('Failed to remove file', $file);
-                    $success = false;
-                }
+            $path = $this->scpDir . '/' . $file;
+            if (!file_exists($path)) {
+                continue;
+            }
+
+            if (@unlink($path)) {
+                $this->log('File removed', $path);
+            } else {
+                $this->log('Failed to remove file', $path);
+                $left[] = $file;
             }
         }
 
-        return $success;
+        return $left;
     }
 
     /**

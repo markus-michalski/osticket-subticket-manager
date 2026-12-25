@@ -7,9 +7,10 @@
  *   is-running                 print isRunning() before and after the start
  *   delete-plugin INSTANCE...    delete the plugin as osTicket does
  *   delete-instance INSTANCE...  delete the first instance only
+ *   delete-other                 delete the plugin with the ID 2
  *
  * INSTANCE is the ID of the plugin it belongs to (this plugin has the ID 1) and
- * its option "Remove Data on Uninstall", for example 1:on. The last two print
+ * its option "Remove Data on Uninstall", for example 1:on. The last three print
  * the queries and the warnings in osTicket's system log as JSON.
  */
 
@@ -34,7 +35,13 @@ if (strpos($action, 'delete-') === 0) {
 
     // osTicket does this for every installed plugin, even if it is disabled
     $plugin->init();
-    ($action === 'delete-plugin' ? new Plugin() : $GLOBALS['__test_instances'][0])->delete();
+    if ($action === 'delete-instance') {
+        $GLOBALS['__test_instances'][0]->delete();
+    } else {
+        $deleted = new Plugin();
+        $deleted->id = $action === 'delete-other' ? 2 : 1;
+        $deleted->delete();
+    }
 
     echo json_encode([
         'queries' => array_column(get_test_db_queries(), 'query'),

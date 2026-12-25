@@ -153,6 +153,13 @@ class PluginLifecycleTest extends TestCase
         $this->assertSame([], $result['queries']);
     }
 
+    public function testDeletingAnotherPluginKeepsTheFiles(): void
+    {
+        $this->delete('other');
+
+        $this->assertContains('ajax-subticket.php', $this->filesIn('scp'));
+    }
+
     public function testFilesThatCannotBeDeletedAreReportedOnce(): void
     {
         // unlink() fails for a directory, whoever runs the test
@@ -162,8 +169,10 @@ class PluginLifecycleTest extends TestCase
             $result = $this->delete('plugin', '1:off');
 
             $this->assertSame(['subticket-panel.js', 'tickets.php'], $this->filesIn('scp'));
-            $this->assertCount(1, $result['warnings']);
-            $this->assertStringContainsString('scp/', $result['warnings'][0]);
+            $this->assertSame(
+                ['These files in scp/ could not be deleted, delete them by hand: subticket-panel.js'],
+                $result['warnings']
+            );
         } finally {
             rmdir($this->osTicketDir . '/scp/subticket-panel.js');
         }

@@ -8,6 +8,9 @@
  */
 
 class Plugin {
+    /** Column of the plugin table, in osTicket a property of the ORM model */
+    public $id = 1;
+
     protected $config_class;
 
     public function getNumInstances() {
@@ -19,7 +22,7 @@ class Plugin {
     }
 
     public function getId() {
-        return 1;
+        return $this->id;
     }
 
     public function addInstance($vars, &$errors) {

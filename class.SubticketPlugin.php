@@ -599,10 +599,11 @@ class SubticketPlugin extends Plugin
         $this->cleanedUp = true;
         $this->ensureServicesInitialized();
 
-        if (!$this->assetDeployer->removeAll() && $ost) {
+        $filesLeft = $this->assetDeployer->removeAll();
+        if ($filesLeft && $ost) {
             $ost->logWarning(
                 'Subticket Manager',
-                'Some files of the plugin in scp/ could not be deleted. Delete them by hand, see the installation guide.',
+                'These files in scp/ could not be deleted, delete them by hand: ' . implode(', ', $filesLeft),
                 false
             );
         }

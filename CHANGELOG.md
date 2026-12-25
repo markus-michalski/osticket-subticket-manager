@@ -26,7 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The return value of `SubticketPlugin::onTicketView()`, which only prints the panel, and the methods `ConfigCache::resetInstance()` and `SubticketPluginConfig::translate()`. The plugin itself did not use them (#26, #27)
 
 ### Fixed
-- Deleting the plugin or its instance in the admin panel removes its files from `scp/`, and with "Remove Data on Uninstall" also its tables, column and indexes. Before, everything stayed. Links between tickets are kept in any case. If the web server cannot delete a file, osTicket's system log says so (#42)
+- Deleting the plugin or its instance in the admin panel removes its files from `scp/`, and with "Remove Data on Uninstall" also its tables, column and indexes. Before, everything stayed. Links between tickets are kept in any case. If the web server cannot delete some of the files, osTicket's system log names them (#42)
 - `scp/ajax-subticket.php` and `scp/subtickets.php` answer with HTTP status 403 while the plugin or its instance is disabled. If you update while the plugin is disabled, this applies once it has been enabled again (#42)
 - The queue indicator script no longer precedes the doctype, so osTicket's dialogs open in the visible area again (#17)
 - `composer.json` names the license of the plugin, GPL-2.0-or-later (#8)

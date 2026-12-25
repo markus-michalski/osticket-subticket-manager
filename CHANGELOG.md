@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The queue indicator script no longer precedes the doctype, so osTicket's dialogs open in the visible area again (#17)
 - Printing a ticket sends a valid PDF again
 - The client portal no longer loads the queue indicator script
+- Links that would close a loop are refused in ticket chains of any length (#19)
 
 ### Security
 - Nothing yet

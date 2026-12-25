@@ -9,11 +9,10 @@
  * - GET  /scp/ajax-subticket.php?action=children&tid=123
  * - POST /scp/ajax-subticket.php?action=link
  * - POST /scp/ajax-subticket.php?action=unlink
- * - POST /scp/ajax-subticket.php?action=create
  *
  * @package SubticketManager
  * @author  Claude Code
- * @license GPL-2.0
+ * @license GPL-2.0-or-later
  */
 
 define('AJAX_REQUEST', 1);
@@ -96,24 +95,6 @@ try {
             $csrfToken = $_POST['__CSRFToken__'] ?? $_POST['csrf_token'] ?? null;
 
             $result = $controller->unlinkTicket($childId, $csrfToken);
-            Http::response(200, json_encode($result), 'application/json');
-            break;
-
-        case 'create':
-            // POST /scp/ajax-subticket.php?action=create
-            $parentId = $_POST['parent_id'] ?? null;
-            $subject = $_POST['subject'] ?? null;
-            $deptId = $_POST['dept_id'] ?? null;
-            $message = $_POST['message'] ?? null;
-            $csrfToken = $_POST['__CSRFToken__'] ?? $_POST['csrf_token'] ?? null;
-
-            $result = $controller->createSubticket(
-                $parentId,
-                $subject,
-                $deptId,
-                $message,
-                $csrfToken
-            );
             Http::response(200, json_encode($result), 'application/json');
             break;
 

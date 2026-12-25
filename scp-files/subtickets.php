@@ -57,7 +57,7 @@ include(STAFFINC_DIR . 'header.inc.php');
     <h1>Ticket Hierarchies</h1>
 
     <p style="margin-bottom: 20px; color: #666;">
-        Übersicht der Parent-Child-Beziehungen deiner Tickets.
+        Parent-child relationships of the tickets you have access to.
     </p>
 
     <?php
@@ -108,18 +108,18 @@ include(STAFFINC_DIR . 'header.inc.php');
     <table class="list" border="0" cellspacing="1" cellpadding="2">
         <thead>
             <tr>
-                <th width="10%">Parent-Ticket</th>
-                <th width="20%">Betreff</th>
+                <th width="10%">Parent Ticket</th>
+                <th width="20%">Subject</th>
                 <th width="10%">Status</th>
-                <th width="8%">Anzahl</th>
-                <th width="52%">Child-Tickets</th>
+                <th width="8%">Count</th>
+                <th width="52%">Child Tickets</th>
             </tr>
         </thead>
         <tbody>
             <?php if (empty($subtickets)): ?>
             <tr>
                 <td colspan="5" style="text-align: center; padding: 40px;">
-                    <em>Keine Ticket-Hierarchien gefunden.</em>
+                    <em>No ticket hierarchies found.</em>
                 </td>
             </tr>
             <?php else: ?>
@@ -136,7 +136,7 @@ include(STAFFINC_DIR . 'header.inc.php');
                 <td><?php echo Format::htmlchars($parent['subject']); ?></td>
                 <td><?php echo Format::htmlchars($parent['status']); ?></td>
                 <?php else: ?>
-                <td colspan="3"><em>Kein Zugriff auf das Parent-Ticket</em></td>
+                <td colspan="3"><em>You do not have access to the parent ticket</em></td>
                 <?php endif; ?>
                 <td style="text-align: center;"><strong><?php echo count($children); ?></strong></td>
                 <td>

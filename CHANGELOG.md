@@ -19,12 +19,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Removed
-- Nothing yet
+- The unused `create` action of `scp/ajax-subticket.php`, which failed if the parent ticket had a due date (#33)
 
 ### Fixed
 - The queue indicator script no longer precedes the doctype, so osTicket's dialogs open in the visible area again (#17)
+- `composer.json` names the license of the plugin, GPL-2.0-or-later (#8)
+- The statements that remove the plugin data are valid on MySQL as well, not only on MariaDB
+- `scp/apps.php` is no longer deployed. Nothing links to it, an existing copy can be deleted
+- The queue indicator script waits for jQuery instead of failing if it loads first
+- The overview page is in English like the rest of the plugin
 - Printing a ticket sends a valid PDF again
 - The client portal no longer loads the queue indicator script
+- Links that would close a loop are refused in ticket chains of any length (#19)
 
 ### Security
 - Nothing yet

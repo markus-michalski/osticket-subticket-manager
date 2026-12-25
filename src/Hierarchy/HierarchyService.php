@@ -21,11 +21,6 @@ use SubticketManager\Config\ConfigCache;
 final class HierarchyService
 {
     /**
-     * Maximum hierarchy depth for circular dependency checks
-     */
-    private const MAX_HIERARCHY_DEPTH = 10;
-
-    /**
      * Get all children for a parent ticket
      *
      * @param int $parentId Parent ticket ID
@@ -356,6 +351,9 @@ final class HierarchyService
     /**
      * Check if ticket A is a descendant of ticket B
      *
+     * Follows the parents up to the root, however long the chain is. Tickets
+     * already visited end the search, so an existing loop cannot hang it.
+     *
      * @param int $ticketId Ticket to check
      * @param int $ancestorId Potential ancestor
      * @return bool True if ticketId is descendant of ancestorId
@@ -363,8 +361,11 @@ final class HierarchyService
     public function isDescendant(int $ticketId, int $ancestorId): bool
     {
         $currentId = $ticketId;
+        $visited = [];
 
-        for ($i = 0; $i < self::MAX_HIERARCHY_DEPTH; $i++) {
+        while (!isset($visited[$currentId])) {
+            $visited[$currentId] = true;
+
             $currentId_escaped = db_input($currentId);
             $sql = "SELECT ticket_pid FROM ost_ticket WHERE ticket_id = $currentId_escaped";
             $result = db_query($sql);
@@ -374,11 +375,11 @@ final class HierarchyService
                 return false;
             }
 
-            if ((int)$row['ticket_pid'] === $ancestorId) {
+            $currentId = (int)$row['ticket_pid'];
+
+            if ($currentId === $ancestorId) {
                 return true;
             }
-
-            $currentId = (int)$row['ticket_pid'];
         }
 
         return false;

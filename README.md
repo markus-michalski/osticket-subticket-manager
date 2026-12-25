@@ -1,14 +1,12 @@
 # Subticket Manager Plugin for osTicket
 
-[🇩🇪 Deutsche Version](./README-de.md)
-
 > 📖 **[Complete Documentation & FAQ](https://faq.markus-michalski.net/en/osticket/subticket-manager)** - Detailed guides, troubleshooting, API reference, and technical details
 
 ## Overview
 
-The Subticket Manager plugin transforms osTicket's hidden parent/child ticket infrastructure into a fully functional, user-friendly feature. While osTicket provides the database structure (`ticket_pid` field) and API methods, it lacks any user interface or workflow automation.
+The Subticket Manager plugin transforms osTicket's hidden parent/child ticket infrastructure into a fully functional, user-friendly feature. While osTicket provides the database structure (`ticket_pid` field) and API methods, it lacks any user interface.
 
-This plugin provides a complete solution for managing hierarchical ticket relationships with visual indicators, workflow automation, and an intuitive interface for creating and managing subtickets.
+This plugin provides a complete solution for managing hierarchical ticket relationships with visual indicators and an intuitive interface for creating and managing subtickets.
 
 ## Key Features
 
@@ -16,7 +14,6 @@ This plugin provides a complete solution for managing hierarchical ticket relati
 - ✅ **Parent Badge** - Prominent badge below ticket number displays "Parent Ticket (X Sub-Tickets)"
 - ✅ **Integrated Panel** - Manage parent/child relationships directly in ticket view
 - ✅ **Link/Unlink Tickets** - Connect existing tickets or create new subtickets
-- ✅ **Auto-Close Workflow** - Parent tickets automatically close when all children are closed
 - ✅ **AJAX-Based** - Real-time updates without page reloads
 - ✅ **No Core Modifications** - Uses osTicket's native infrastructure, no core file changes
 
@@ -27,7 +24,6 @@ This plugin provides a complete solution for managing hierarchical ticket relati
 osTicket already has the technical foundation for parent/child tickets (database fields, API methods like `isChild()`, `getPid()`), but provides:
 - ❌ No user interface to manage relationships
 - ❌ No visual indicators in ticket lists
-- ❌ No workflow automation
 - ❌ No easy way to create or link subtickets
 
 This plugin makes osTicket's hidden parent/child infrastructure **actually usable** for daily support operations.
@@ -60,8 +56,12 @@ This plugin makes osTicket's hidden parent/child infrastructure **actually usabl
 #### Method 2: Git Repository
 ```bash
 cd /path/to/osticket/include/plugins
-git clone https://github.com/markus-michalski/osticket-subticket-manager.git
+git clone https://github.com/markus-michalski/osticket-subticket-manager.git subticket-manager
+cd subticket-manager
+composer install --no-dev
 ```
+
+The plugin needs the autoloader Composer creates. The release ZIP already contains it.
 
 ### Step 2: Enable Plugin in osTicket
 1. Login to osTicket Admin Panel
@@ -168,7 +168,7 @@ The limits apply when an agent links or creates a subticket. Existing links stay
 
 ## 📄 License
 
-This Plugin is released under the GNU General Public License v2, compatible with osTicket core.
+This Plugin is released under the GNU General Public License, version 2 or (at your option) any later version, compatible with osTicket core.
 
 See [LICENSE](./LICENSE) for details.
 

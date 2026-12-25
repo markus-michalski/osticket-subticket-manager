@@ -124,9 +124,7 @@ final class TicketEventHandler
             $this->log('Auto-link refused', $refusal);
 
             // The ticket exists already, tell the agent why it has no parent
-            if (class_exists('Messages')) {
-                \Messages::warning('The ticket was not linked as a subticket. ' . $refusal . '.');
-            }
+            \Messages::warning('The ticket was not linked as a subticket. ' . $refusal . '.');
             return;
         }
 
@@ -265,8 +263,6 @@ final class TicketEventHandler
      */
     private function log(string $title, string $message = ''): void
     {
-        if (function_exists('subticket_log')) {
-            subticket_log($title, $message);
-        }
+        subticket_log($title, $message);
     }
 }

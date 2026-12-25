@@ -193,12 +193,10 @@ final class AssetDeployer
     }
 
     /**
-     * Log message (uses global subticket_log if available)
+     * Log message, see class.SubticketPlugin.php
      */
     private function log(string $title, string $message = ''): void
     {
-        if (function_exists('subticket_log')) {
-            subticket_log($title, $message);
-        }
+        subticket_log($title, $message);
     }
 }

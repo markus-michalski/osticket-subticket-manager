@@ -24,7 +24,6 @@ class QueueIndicatorHeadInjectionTest extends TestCase
         parent::setUp();
         $this->previousScriptName = $_SERVER['SCRIPT_NAME'] ?? null;
         $_SERVER['SCRIPT_NAME'] = '/scp/tickets.php';
-        $GLOBALS['__test_is_staff_area'] = true;
         reset_test_signals();
     }
 

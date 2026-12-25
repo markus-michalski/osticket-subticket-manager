@@ -161,7 +161,7 @@ final class DatabaseService
         $result = db_query($query);
 
         if (!$result) {
-            $error = function_exists('db_error') ? db_error() : 'Unknown error';
+            $error = db_error();
             $this->log('SQL FAILED', "Error: $error | Query: $query");
         } else {
             $this->log('SQL executed successfully', "$current/$total");
@@ -253,7 +253,7 @@ final class DatabaseService
             ON DELETE CASCADE");
 
         if (!$result) {
-            $error = function_exists('db_error') ? db_error() : 'Unknown error';
+            $error = db_error();
             $this->log('FK constraint failed', "Non-critical: $error");
         } else {
             $this->log('FK constraint added', $tableName);
@@ -261,12 +261,10 @@ final class DatabaseService
     }
 
     /**
-     * Log message (uses global subticket_log if available)
+     * Log message, see class.SubticketPlugin.php
      */
     private function log(string $title, string $message = ''): void
     {
-        if (function_exists('subticket_log')) {
-            subticket_log($title, $message);
-        }
+        subticket_log($title, $message);
     }
 }

@@ -11,11 +11,6 @@
  * @since 1.5.0
  */
 
-// Ensure class.queue.php is loaded
-if (!class_exists('QueueColumnAnnotation')) {
-    require_once(INCLUDE_DIR . 'class.queue.php');
-}
-
 class ParentTicketDecoration extends QueueColumnAnnotation {
     /** @var string */
     static $icon = 'code-fork';
@@ -36,11 +31,6 @@ class ParentTicketDecoration extends QueueColumnAnnotation {
      */
     static function annotate($query, $name=false) {
         $name = $name ?: static::$qname;
-
-        // Only annotate if the necessary classes exist (osTicket 1.10+)
-        if (!class_exists('SqlField') || !class_exists('SqlAggregate')) {
-            return $query;
-        }
 
         global $thisstaff;
         $visibility = $thisstaff instanceof Staff

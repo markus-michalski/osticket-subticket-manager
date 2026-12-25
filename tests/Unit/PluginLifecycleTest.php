@@ -20,7 +20,7 @@ class PluginLifecycleTest extends TestCase
         $this->osTicketDir = sys_get_temp_dir() . '/subticket-osticket-' . bin2hex(random_bytes(6));
         mkdir($this->osTicketDir . '/include', 0777, true);
         mkdir($this->osTicketDir . '/scp');
-        foreach (['class.plugin.php', 'class.queue.php'] as $file) {
+        foreach (['class.app.php', 'class.plugin.php', 'class.queue.php'] as $file) {
             copy(dirname(__DIR__) . '/mocks/' . $file, $this->osTicketDir . '/include/' . $file);
         }
 

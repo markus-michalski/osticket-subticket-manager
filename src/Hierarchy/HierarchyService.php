@@ -57,7 +57,7 @@ final class HierarchyService
         $children = [];
 
         if (!$result) {
-            $error = function_exists('db_error') ? db_error() : 'Unknown error';
+            $error = db_error();
             $this->log('Query failed', "Error: $error | SQL: $sql");
             return [];
         }
@@ -445,12 +445,10 @@ final class HierarchyService
     }
 
     /**
-     * Log message (uses global subticket_log if available)
+     * Log message, see class.SubticketPlugin.php
      */
     private function log(string $title, string $message = ''): void
     {
-        if (function_exists('subticket_log')) {
-            subticket_log($title, $message);
-        }
+        subticket_log($title, $message);
     }
 }

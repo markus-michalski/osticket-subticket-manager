@@ -28,7 +28,7 @@ class TicketAccessTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        \SubticketManager\Config\ConfigCache::resetInstance();
+        \SubticketManager\Config\ConfigCache::getInstance()->clear();
         reset_test_db_queries();
         $this->server = $_SERVER;
 
@@ -298,7 +298,7 @@ class TicketAccessTest extends TestCase
     public function testPanelHidesTicketsWithoutAccess(): void
     {
         $this->mockQueries([[$this->row(8)], [$this->row(2), $this->row(9)]]);
-        $html = $this->plugin->onTicketView($GLOBALS['__test_tickets'][1]);
+        $html = $this->plugin->renderPanel($GLOBALS['__test_tickets'][1]);
 
         $this->assertStringContainsString('Subject 2', $html);
         foreach (['Subject 8', '100008', 'id=8', 'Subject 9', '100009', 'id=9'] as $hidden) {
@@ -311,7 +311,7 @@ class TicketAccessTest extends TestCase
     {
         $this->assertStringContainsString(
             "'/scp/subticket-panel.js?v=",
-            $this->plugin->onTicketView($GLOBALS['__test_tickets'][1])
+            $this->plugin->renderPanel($GLOBALS['__test_tickets'][1])
         );
     }
 
@@ -331,7 +331,7 @@ class TicketAccessTest extends TestCase
     {
         $GLOBALS['thisstaff'] = null;
 
-        $this->assertSame('', $this->plugin->onTicketView($GLOBALS['__test_tickets'][1]));
+        $this->assertSame('', $this->plugin->renderPanel($GLOBALS['__test_tickets'][1]));
         $this->assertSame([], get_test_db_queries());
     }
 
@@ -433,7 +433,7 @@ class TicketAccessTest extends TestCase
         $_GET = ['a' => 'open', 'subticket_parent' => '1'];
         $this->plugin->bootstrap();
         ob_end_clean();
-        \SubticketManager\Config\ConfigCache::resetInstance();
+        \SubticketManager\Config\ConfigCache::getInstance()->clear();
 
         // A plain form that was open in another tab
         $this->submitForm([]);

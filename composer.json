@@ -31,6 +31,7 @@
             "@php -d pcov.directory=. vendor/bin/phpunit --coverage-text --coverage-clover coverage/clover.xml",
             "@php tests/coverage-check.php coverage/clover.xml 80"
         ],
+        "test:smoke": "tests/Smoke/run.sh",
         "analyse": [
             "tests/phpstan/osticket-source.sh",
             "phpstan analyse --memory-limit=2G"

@@ -21,4 +21,4 @@ if ($action === 'uninstall') {
 
 $__test_staff_permission = true;
 $plugin->bootstrap();
-echo $plugin->onTicketView(new Ticket(['ticket_id' => 1, 'dept_id' => 1]));
+$plugin->onTicketView(new Ticket(['ticket_id' => 1, 'dept_id' => 1]));

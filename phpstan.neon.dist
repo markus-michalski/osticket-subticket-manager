@@ -11,6 +11,7 @@ parameters:
         - queue-decoration.php
         - scp-files
         - src
+        - tests/Smoke
     # osTicket's own classes, functions and constants, read (not run) from the
     # release tests/phpstan/osticket-source.sh downloads. The unit tests are
     # left out: they replace these classes with mocks of the same name.
@@ -18,6 +19,7 @@ parameters:
         - .osticket/upload/include
     scanFiles:
         - .osticket/upload/bootstrap.php
+        - .osticket/upload/setup/inc/class.installer.php
     # osTicket's ORM models expose their table columns as magic properties
     universalObjectCratesClasses:
         - VerySimpleModel
@@ -31,4 +33,10 @@ parameters:
         -
             identifier: require.fileNotFound
             path: scp-files/*
+        # These run in the container of the smoke test, inside osTicket
+        -
+            identifier: require.fileNotFound
+            paths:
+                - tests/Smoke/mock-signatures.php
+                - tests/Smoke/osticket/*
     tmpDir: .phpstan.cache

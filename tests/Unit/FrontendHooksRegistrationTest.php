@@ -60,30 +60,9 @@ class FrontendHooksRegistrationTest extends TestCase
         $this->assertEquals('onTicketView', $handler[1]);
     }
 
-    /**
-     * Test that ticket view handler is only registered for staff area
-     *
-     * Expected behavior:
-     * - Signal should NOT be registered in client portal
-     * - Signal should ONLY be registered in staff control panel (scp/)
-     */
-    public function testObjectViewSignalOnlyInStaffArea()
+    public function testOverviewPageIsRegistered()
     {
-        // Simulate client portal context
-        $GLOBALS['__test_is_staff_area'] = false;
-
-        reset_test_signals();
-        $plugin = new TestableSubticketPlugin();
-        $plugin->bootstrap();
-
-        $signals = get_test_signals();
-
-        // Assert object.view is NOT registered in client portal
-        $this->assertArrayNotHasKey('object.view', $signals,
-            'object.view signal should NOT be registered in client portal');
-
-        // Reset to staff area
-        $GLOBALS['__test_is_staff_area'] = true;
+        $this->assertSame(['subtickets.php' => 'Subtickets'], $GLOBALS['__test_staff_apps']);
     }
 
     /**
@@ -118,7 +97,7 @@ class FrontendHooksRegistrationTest extends TestCase
     public function testHandlerGracefullyHandlesMissingTicket()
     {
         // Call handler with null ticket
-        $output = $this->plugin->onTicketView(null);
+        $output = $this->plugin->renderPanel(null);
 
         // Assert empty output (no crash)
         $this->assertIsString($output);
@@ -140,7 +119,7 @@ class FrontendHooksRegistrationTest extends TestCase
         $mockTask->getId = function() { return 1; };
 
         // Call handler with non-Ticket object
-        $output = $this->plugin->onTicketView($mockTask);
+        $output = $this->plugin->renderPanel($mockTask);
 
         // Assert empty output (no UI injection for non-Ticket)
         $this->assertIsString($output);

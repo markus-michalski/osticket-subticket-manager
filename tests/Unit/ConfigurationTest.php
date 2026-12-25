@@ -22,7 +22,7 @@ class ConfigurationTest extends TestCase
     {
         parent::setUp();
         reset_test_db_queries();
-        ConfigCache::resetInstance();
+        ConfigCache::getInstance()->clear();
         $_SESSION = [];
         $this->plugin = new \TestableSubticketPlugin();
     }
@@ -30,7 +30,7 @@ class ConfigurationTest extends TestCase
     protected function tearDown(): void
     {
         reset_test_db_queries();
-        ConfigCache::resetInstance();
+        ConfigCache::getInstance()->clear();
         $GLOBALS['__test_csrf_token'] = null;
         $GLOBALS['__test_staff_permission'] = false;
         $_SESSION = [];

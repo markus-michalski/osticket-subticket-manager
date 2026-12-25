@@ -5,15 +5,9 @@
  * Provides minimal mock of osTicket's Queue and QueueColumnAnnotation classes for testing
  */
 
-if (!class_exists('Queue')) {
-    class Queue {
-        // Minimal mock implementation
-    }
-}
-
 if (!class_exists('QueueColumnAnnotation')) {
     abstract class QueueColumnAnnotation {
         // Minimal mock implementation
-        abstract static function annotate($query, $name = false);
+        abstract static function annotate($query, $name);
     }
 }

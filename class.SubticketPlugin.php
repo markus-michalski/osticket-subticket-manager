@@ -153,9 +153,6 @@ class SubticketPlugin extends Plugin
         $this->initializeServices();
         $this->populateConfigCache();
 
-        // Store subticket parent from URL (with validation)
-        $this->eventHandler->storeParentFromUrl();
-
         // Auto-deploy files if version changed or files are missing
         $this->checkAndAutoDeployFiles();
 
@@ -308,6 +305,7 @@ class SubticketPlugin extends Plugin
 
     /**
      * Output buffer callback: place the queue indicator loader inside <head>
+     * and the parent of a new subticket inside the form
      *
      * PJAX navigation (X-PJAX request header) returns a body fragment without
      * <head>; osTicket's own header.inc.php prints extra <script> headers at
@@ -323,6 +321,7 @@ class SubticketPlugin extends Plugin
             return $buffer;
         }
 
+        $buffer = $this->eventHandler->addParentField($buffer);
         $snippet = $this->panelRenderer->getQueueIndicatorJavaScript();
 
         if (isset($_SERVER['HTTP_X_PJAX'])) {

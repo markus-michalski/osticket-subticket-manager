@@ -20,9 +20,13 @@ use SubticketManager\UI\PanelRenderer;
  */
 final class TicketEventHandler
 {
+    /** Field of osTicket's new ticket form, see include/staff/ticket-open.inc.php */
+    private const FORM_ACTION_FIELD = '<input type="hidden" name="a" value="open">';
+
     private HierarchyService $hierarchyService;
     private PanelRenderer $panelRenderer;
     private TicketAccessGuard $accessGuard;
+    private bool $parentUsed = false;
 
     public function __construct(HierarchyService $hierarchyService, PanelRenderer $panelRenderer)
     {
@@ -108,16 +112,16 @@ final class TicketEventHandler
             return;
         }
 
-        // Parent ID stored when the agent opened the new ticket form
-        $parentId = $_SESSION['subticket_parent'] ?? null;
-        unset($_SESSION['subticket_parent']);
+        // One form creates one ticket
+        $parentId = $this->parentUsed ? null : $this->getSubmittedParent();
+        $this->parentUsed = $this->parentUsed || $parentId !== null;
 
         if (
-            !is_int($parentId)
+            $parentId === null
             || !$this->accessGuard->canLinkIn((int)$object->getDeptId())
             || !$this->accessGuard->canLink($parentId)
         ) {
-            $this->log('No usable parent ID in session', 'Skipping auto-link');
+            $this->log('No usable parent ID in the request', 'Skipping auto-link');
             return;
         }
 
@@ -151,46 +155,73 @@ final class TicketEventHandler
     }
 
     /**
-     * Store subticket parent in session from URL parameter
+     * Add the parent to osTicket's new ticket form
      *
-     * Accepted for the new ticket form in the staff panel only. Opening the
-     * form without the parameter clears an earlier value. The agent is not
-     * known yet during bootstrap, onTicketCreated() checks the access.
+     * The form is sent to a fixed address. A hidden field ties the parent to
+     * this one form, so other forms and abandoned ones are not affected. After
+     * an input error the form is shown again, then the parent comes from the
+     * submitted fields.
+     *
+     * @param string $document Response body
      */
-    public function storeParentFromUrl(): void
+    public function addParentField(string $document): string
     {
-        if (!$this->isStaffTicketForm()) {
-            return;
+        $parentId = $this->isPost() ? $this->getSubmittedParent() : $this->getParentFrom($_GET);
+
+        if ($parentId === null) {
+            return $document;
         }
 
-        unset($_SESSION['subticket_parent']);
-
-        if (!isset($_GET['subticket_parent'])) {
-            return;
+        $position = strpos($document, self::FORM_ACTION_FIELD);
+        if ($position === false) {
+            $this->log('New ticket form not found', 'Parent field not added');
+            return $document;
         }
 
-        $parentId = filter_var($_GET['subticket_parent'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $field = '<input type="hidden" name="subticket_parent" value="' . $parentId . '">';
 
-        if ($parentId === false) {
-            $this->log('Invalid subticket_parent parameter');
-            return;
-        }
-
-        $_SESSION['subticket_parent'] = $parentId;
-        $this->log('Stored subticket_parent in session', (string)$parentId);
+        return substr_replace($document, $field, $position + strlen(self::FORM_ACTION_FIELD), 0);
     }
 
     /**
-     * Check if the request opens the new ticket form (GET scp/tickets.php?a=open)
+     * Get the parent sent with the new ticket form
      */
-    private function isStaffTicketForm(): bool
+    private function getSubmittedParent(): ?int
+    {
+        return $this->isPost() && ($_POST['do'] ?? '') === 'create' ? $this->getParentFrom($_POST) : null;
+    }
+
+    /**
+     * Get the parent from the parameters of the new ticket form in the staff panel
+     *
+     * The access is checked when the ticket is created.
+     *
+     * @param array<string, mixed> $params
+     */
+    private function getParentFrom(array $params): ?int
     {
         $script = $_SERVER['SCRIPT_NAME'] ?? '';
 
-        return ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST'
-            && basename($script) === 'tickets.php'
-            && basename(dirname($script)) === 'scp'
-            && ($_GET['a'] ?? '') === 'open';
+        if (
+            basename($script) !== 'tickets.php'
+            || basename(dirname($script)) !== 'scp'
+            || ($params['a'] ?? '') !== 'open'
+        ) {
+            return null;
+        }
+
+        $parentId = filter_var(
+            $params['subticket_parent'] ?? null,
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 1]]
+        );
+
+        return $parentId === false ? null : $parentId;
+    }
+
+    private function isPost(): bool
+    {
+        return ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
     }
 
     /**

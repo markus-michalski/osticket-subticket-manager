@@ -156,12 +156,19 @@ class ConfigurationTest extends TestCase
     {
         $GLOBALS['__test_staff_permission'] = true;
         $GLOBALS['__test_mock_results'] = [[['state' => 'closed']]];
-        $_SESSION['subticket_parent'] = 1;
+        $server = $_SERVER;
+        $_SERVER['SCRIPT_NAME'] = '/scp/tickets.php';
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_POST = ['do' => 'create', 'a' => 'open', 'subticket_parent' => '1'];
 
-        $this->plugin->onTicketCreated(new \Ticket(['ticket_id' => 2, 'dept_id' => 1]));
+        try {
+            $this->plugin->onTicketCreated(new \Ticket(['ticket_id' => 2, 'dept_id' => 1]));
+        } finally {
+            $_SERVER = $server;
+            $_POST = [];
+        }
 
         $this->assertCount(1, get_test_db_queries());
-        $this->assertArrayNotHasKey('subticket_parent', $_SESSION);
     }
 
     // --- form ---------------------------------------------------------------

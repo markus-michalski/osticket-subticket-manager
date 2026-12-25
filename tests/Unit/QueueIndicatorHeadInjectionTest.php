@@ -69,6 +69,36 @@ class QueueIndicatorHeadInjectionTest extends TestCase
         $this->assertLessThan(strpos($result, '</head>'), strpos($result, "'/scp/subticket-queue-indicator.js?v="));
     }
 
+    /**
+     * @dataProvider pjaxProvider
+     */
+    public function testNewTicketFormContainsTheParent(bool $pjax)
+    {
+        $form = '<input type="hidden" name="a" value="open">';
+        $_GET = ['a' => 'open', 'subticket_parent' => '7'];
+        if ($pjax) {
+            $_SERVER['HTTP_X_PJAX'] = 'true';
+        }
+
+        try {
+            $result = $this->renderPage(str_replace('</body>', $form . '</body>', self::DOCUMENT));
+        } finally {
+            $_GET = [];
+            unset($_SERVER['HTTP_X_PJAX']);
+        }
+
+        $this->assertStringContainsString($form . '<input type="hidden" name="subticket_parent" value="7">', $result);
+        $this->assertStringContainsString('queue-indicator.js', $result);
+    }
+
+    /**
+     * @return array<string, array<int, bool>>
+     */
+    public function pjaxProvider(): array
+    {
+        return ['full page' => [false], 'PJAX' => [true]];
+    }
+
     public function testOtherContentTypesStayUnchanged()
     {
         // PHP returns no headers on the command line

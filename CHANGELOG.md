@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When the request limit is reached, `scp/ajax-subticket.php` answers with HTTP status 429 and an empty `data` field, and the panel shows the reason (#22)
 - Tickets merged into another one can no longer be unlinked, they lost their messages (#16)
 - Merged tickets can no longer be linked to another ticket, neither as subticket nor as parent. This includes tickets that were unlinked from a merge earlier (#31)
+- Only the ticket created from the Create Subticket form is linked. An abandoned form no longer links the next ticket, and several forms can be open at the same time (#18)
 
 ### Security
 - Nothing yet

@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 - The unused `create` action of `scp/ajax-subticket.php`, which failed if the parent ticket had a due date (#33)
 - The method `SubticketPlugin::getPluginUrl()`, the scripts are no longer loaded from the plugin folder
+- The return value of `SubticketPlugin::onTicketView()`, which only prints the panel, and the method `ConfigCache::resetInstance()`. Only the tests used them (#26)
 
 ### Fixed
 - The queue indicator script no longer precedes the doctype, so osTicket's dialogs open in the visible area again (#17)

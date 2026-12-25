@@ -180,4 +180,69 @@ class MergedTicketTest extends TestCase
             'merge parent' => [3, true, true],
         ];
     }
+
+    // --- link ---------------------------------------------------------------
+
+    /**
+     * @dataProvider mergedPairProvider
+     */
+    public function testMergedTicketsCannotBeLinked(int $childId, int $parentId): void
+    {
+        $this->mockQueries([[['ticket_id' => $parentId]]]);
+        $response = $this->controller->linkExistingTicket($childId, '10000' . $parentId, 'token');
+
+        $this->assertFalse($response['success']);
+        $this->assertSame('Merged tickets cannot be linked', $response['message']);
+
+        $this->mockQueries([[['ticket_id' => $childId]], [['ticket_id' => $parentId]], [], true]);
+        $this->assertFalse($this->plugin->linkTicket($childId, $parentId));
+        $this->assertSame(0, $this->updateCount());
+    }
+
+    /**
+     * @return array<string, array<int, int>>
+     */
+    public function mergedPairProvider(): array
+    {
+        return [
+            'merged child as child' => [4, 1],
+            'merged child as parent' => [2, 5],
+            'merge parent as child' => [3, 1],
+            'merge parent as parent' => [2, 3],
+        ];
+    }
+
+    public function testTicketsLinkedByOsTicketCanStillBeLinked(): void
+    {
+        $this->mockQueries([[['ticket_id' => 6]], [['ticket_id' => 1]], [], true]);
+
+        $this->assertTrue($this->plugin->linkTicket(6, 1));
+        $this->assertSame(1, $this->updateCount());
+    }
+
+    /**
+     * @dataProvider linkButtonProvider
+     */
+    public function testPanelOffersLinkButtons(int $ticketId, bool $offered): void
+    {
+        $this->mockQueries([[], []]);
+        $html = $this->plugin->onTicketView($GLOBALS['__test_tickets'][$ticketId]);
+
+        $this->assertStringContainsString('No parent ticket', $html);
+        $this->assertSame($offered, strpos($html, 'data-action="link-parent"') !== false);
+        $this->assertSame($offered, strpos($html, 'data-action="create-child"') !== false);
+    }
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    public function linkButtonProvider(): array
+    {
+        return [
+            'not merged' => [1, true],
+            'linked by osTicket' => [6, true],
+            'merge parent' => [3, false],
+            'merged child' => [4, false],
+        ];
+    }
 }

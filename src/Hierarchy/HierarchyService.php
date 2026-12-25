@@ -192,6 +192,12 @@ final class HierarchyService
             return false;
         }
 
+        // osTicket keeps merged tickets under their original parent
+        if ($this->getMergeRoles([$childId, $parentId])) {
+            error_log("[SUBTICKET-PLUGIN] linkTicket failed: Ticket is merged (child: $childId, parent: $parentId)");
+            return false;
+        }
+
         // Validate tickets exist
         $childId_escaped = db_input($childId);
         $parentId_escaped = db_input($parentId);
@@ -223,9 +229,10 @@ final class HierarchyService
     }
 
     /**
-     * Check the configured limits for a new link
+     * Check if an agent may create a new link
      *
-     * Not part of linkTicket(), because other plugins call that method too.
+     * The configured limits are not part of linkTicket(), because other
+     * plugins call that method too. Merged tickets are refused there as well.
      *
      * @param int $childId Child ticket ID
      * @param int $parentId Parent ticket ID
@@ -233,6 +240,10 @@ final class HierarchyService
      */
     public function getLimitViolation(int $childId, int $parentId): ?string
     {
+        if ($this->getMergeRoles([$childId, $parentId])) {
+            return 'Merged tickets cannot be linked';
+        }
+
         $config = ConfigCache::getInstance();
 
         if ($config->get('require_parent_open', true) && !$this->isOpen($parentId)) {

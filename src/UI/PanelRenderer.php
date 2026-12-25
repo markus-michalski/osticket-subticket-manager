@@ -132,7 +132,7 @@ HTML;
 HTML;
         } else {
             $html .= '<p class="no-data">No parent ticket</p>';
-            $html .= '<button type="button" data-action="link-parent" data-ticket-id="' . $ticketId . '" class="button subticket-action">Link to Parent</button>';
+            $html .= isset($mergeRoles[$ticketId]) ? '' : '<button type="button" data-action="link-parent" data-ticket-id="' . $ticketId . '" class="button subticket-action">Link to Parent</button>';
         }
 
         $html .= '</div>';
@@ -158,7 +158,7 @@ HTML;
             $html .= '<p class="no-data">No child tickets</p>';
         }
 
-        $html .= '<button type="button" data-action="create-child" data-ticket-id="' . $ticketId . '" class="button button-primary subticket-action">Create Subticket</button>';
+        $html .= isset($mergeRoles[$ticketId]) ? '' : '<button type="button" data-action="create-child" data-ticket-id="' . $ticketId . '" class="button button-primary subticket-action">Create Subticket</button>';
         $html .= '</div>';
 
         return $html;

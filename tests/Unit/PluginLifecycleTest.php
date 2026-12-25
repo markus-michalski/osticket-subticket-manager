@@ -25,7 +25,7 @@ class PluginLifecycleTest extends TestCase
         }
 
         // State after an update from a version that did not deploy the scripts
-        file_put_contents($this->osTicketDir . '/scp/.subticket-deployed-version', '2.1.1');
+        file_put_contents($this->osTicketDir . '/scp/.subticket-deployed-version', '0.0.1');
         file_put_contents($this->osTicketDir . '/scp/subtickets.php', 'outdated');
     }
 

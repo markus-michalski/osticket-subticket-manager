@@ -35,8 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The panel buttons and queue icons work on a default Apache setup. Both scripts are now deployed to `scp/` and loaded from there, so the web server needs write access to `scp/`. If you copy the files by hand, also copy `js/subticket-panel.js` to `scp/subticket-panel.js` and `js/queue-indicator.js` to `scp/subticket-queue-indicator.js` (#14)
 - Changed plugin files are deployed to `scp/` even if the version stays the same, for example after `git pull`
 - When the request limit is reached, `scp/ajax-subticket.php` answers with HTTP status 429 and an empty `data` field, and the panel shows the reason (#22)
-- Tickets merged into another one can no longer be unlinked, they lost their messages (#16)
-- Merged tickets can no longer be linked to another ticket, neither as subticket nor as parent. This includes tickets that were unlinked from a merge earlier. To bring back their messages, set `ticket_pid` of the ticket to the original parent in the database. Its ID is stored as `ticket_id` in the column `extra` of the ticket's row in the `thread` table (`object_type` `C`) (#31)
+- Tickets merged into another one can no longer be unlinked. Their messages are stored in the parent ticket, so they were left empty and without a connection to it (#16)
+- Merged tickets can no longer be linked to another ticket, neither as subticket nor as parent. This includes tickets that were unlinked from a merge earlier. Their messages are still in the original parent. To restore the connection, set `ticket_pid` of the ticket to the original parent in the database. Its ID is stored as `ticket_id` in the column `extra` of the ticket's row in the `thread` table (`object_type` `C`) (#31)
 - `linkTicket()` and `unlinkTicket()` return `false` for merged tickets, also when another plugin calls them (#16, #31)
 - Only the ticket created from the Create Subticket form is linked. An abandoned form no longer links the next ticket, and several forms can be open at the same time (#18)
 

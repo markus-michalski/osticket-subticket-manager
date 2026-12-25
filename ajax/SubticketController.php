@@ -200,7 +200,7 @@ class SubticketController {
             return $this->errorResponse(self::ACCESS_DENIED);
         }
 
-        // 4. A merged ticket would lose its messages
+        // 4. A merged ticket would lose the connection to its messages
         if ($this->plugin->isMergedChild($childId)) {
             return $this->errorResponse('Merged tickets cannot be unlinked');
         }
